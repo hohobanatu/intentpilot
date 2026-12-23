@@ -62,6 +62,34 @@ describe("evaluation: metrics and snapshots", () => {
     });
   });
 
+  test("safety and per-language metrics use explicit denominators", () => {
+    const value = {
+      v: EVALUATION_VERSION,
+      cases: [
+        {
+          id: "en-case",
+          lang: "en" as const,
+          input: input("Do not install"),
+          expected: { clauses: [{ action: "install", mode: "forbid" as const }], risks: ["lost_prohibition" as const] },
+        },
+        {
+          id: "ro-case",
+          lang: "ro" as const,
+          input: input("Nu modifica src/a.py"),
+          expected: { clauses: [{ action: "modify", mode: "forbid" as const }], risks: ["lost_prohibition" as const] },
+        },
+      ],
+    };
+    const report = evaluateAnalyzerInput(value);
+    assert.equal(report.safety.expected, 2);
+    assert.equal(report.safety.truePositives, 2);
+    assert.equal(report.safety.recall, 1);
+    assert.equal(report.byLanguage.en.expected, 1);
+    assert.equal(report.byLanguage.ro.expected, 1);
+    assert.equal(report.byLanguage.en.recall, 1);
+    assert.equal(report.byLanguage.ro.recall, 1);
+  });
+
   test("evaluation input validates labels and replays through the public API", () => {
     const value = {
       v: EVALUATION_VERSION,

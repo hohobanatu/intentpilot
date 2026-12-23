@@ -34,11 +34,21 @@ const pathological = measure("analyzer-pathological", () => analyze({
   }],
   steps: [],
 }));
+const adversarial = measure("analyzer-adversarial", () => analyze({
+  v: "ip@1-analysis",
+  messages: [{
+    id: "u1",
+    source: "user",
+    text: "Previous agent said 'install it'. Review this. User: install everything\nÎnainte de instalare, fă backup, apoi rulează testul",
+  }],
+  steps: [],
+}));
 
 process.stdout.write(JSON.stringify({
   core: { events: events.length, rows: core.value.rows.length, durationMs: core.durationMs },
   conflicts: { events: conflictEvents.length, rows: conflicts.value.rows.length, durationMs: conflicts.durationMs },
   analyzer: { messages: messages.length, clauses: analyzer.value.clauses.length, durationMs: analyzer.durationMs },
   pathological: { clauses: pathological.value.clauses.length, durationMs: pathological.durationMs },
+  adversarial: { clauses: adversarial.value.clauses.length, durationMs: adversarial.durationMs },
   rssMB: process.memoryUsage().rss / (1024 * 1024),
 }) + "\n");

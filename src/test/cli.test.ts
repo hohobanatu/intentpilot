@@ -89,6 +89,10 @@ describe("cli: hardened input and errors", () => {
       const output = JSON.parse(result.stdout);
       assert.equal(output.v, "ip@1-evaluation");
       assert.equal(output.clauses.recall, 1);
+      assert.ok(output.safety);
+      assert.ok(output.byLanguage.en);
+      assert.ok(output.byLanguage.ro);
+      assert.ok(output.byLanguage.mixed);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

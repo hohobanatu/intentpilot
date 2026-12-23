@@ -52,7 +52,7 @@ const diff = diffAnalyzerOutputs(previousOutput, nextOutput);
 
 Expected clause matching uses only fields supplied by the label: `messageId`, `action`, `target`, `mode`, `role`, and `state`. Precision and recall include explicit expected/predicted denominators; empty datasets have neutral metrics of `1`.
 
-The CLI evaluation input has `v: "ip@1-evaluation"` and `cases: [{ id, input, expected: { clauses } }]`. Invalid case IDs, duplicate IDs, analyzer inputs, or empty labels are rejected with exit code `3`.
+The CLI evaluation input has `v: "ip@1-evaluation"` and `cases: [{ id, input, lang?, expected: { clauses, risks? } }]`. Invalid case IDs, duplicate IDs, analyzer inputs, or empty labels are rejected with exit code `3`. Reports include clause metrics, `safety`, and `byLanguage`; cases without `lang` use the `mixed` bucket, and safety metrics are computed only when risk labels are supplied.
 
 Analyzer risks include `wrong_sequence` when an explicit prerequisite is planned after its dependent action. Fenced code and pasted role-header lines are inert; they never authorize an action.
 

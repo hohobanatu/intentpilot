@@ -49,3 +49,16 @@ The 90-test baseline was green, but adversarial probes found three release-block
 These are fixed in the existing analyzer through untrusted-span isolation, temporal action filtering, exact-span preservation, and deterministic `before`/`after`/`condition` metadata. Plan-order violations now produce `wrong_sequence` risks. The level-2 suite also covers limited approvals, assistant-plan supersession, Unicode/spaced targets, evaluation CLI validation, expanded redaction, and seeded replay. Current result: **105/105 tests passing**.
 
 Duplicate-key parser changes, worker deployment, model-assisted extraction, persistence, telemetry, and automatic permission grants were deliberately excluded from this release to avoid duplicate compartments or violate the offline/safety contract. See [ENHANCEMENTS.md](ENHANCEMENTS.md) for all 20 ranked candidates and deferral reasons.
+
+## Level 3 audit addendum
+
+The 105-test level-2 baseline was green, but multiperspective probes found intent-propagation defects across analyzer and evaluator flows:
+
+- Case-insensitive and diacritic-folding target keys incorrectly superseded distinct paths.
+- Questions and replacement markers in unrelated clauses could supersede requirements.
+- Single-quoted commands and inline role headers could become mandatory actions.
+- Email domains could be extracted as file targets.
+- Romanian temporal connectors lacked prerequisite metadata.
+- Evaluation reported clause accuracy but not safety-risk or per-language outcomes.
+
+These are fixed within the existing analyzer and evaluator. Supersession now uses literal path identity and directive-scoped replacement metadata; untrusted quote/header/injection spans are isolated; Romanian temporal notes are preserved; domain-like targets are filtered; and evaluation reports include `safety` and `byLanguage` metrics with explicit denominators. Generated core event sequences now check replay, withdrawal, row-order, and outcome invariants. Current result: **113/113 tests passing**, with packed ESM and TypeScript consumer verification.

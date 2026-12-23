@@ -22,7 +22,7 @@ export const RO_ACTION_VERBS = new Set([
   "repară", "repara", "repari", "remediază", "remediaza", "rezolvă", "rezolva",
   "auditează", "auditeaza", "analizează", "analizeaza", "verifică", "verifica",
   "testează", "testeaza", "construiește", "construieste", "build",
-  "instalează", "instaleaza", "dezinstalează", "dezinstaleaza",
+  "instalează", "instaleaza", "instalare", "instalarii", "dezinstalează", "dezinstaleaza",
   "publică", "publica", "push", "commit", "rulează", "ruleaza", "execută", "executa",
   "salvează", "salveaza", "exportă", "exporta", "descarcă", "descarca",
   "backup", "restaurează", "restaureaza", "retrogradează", "retrogradeaza",

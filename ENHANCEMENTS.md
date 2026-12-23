@@ -1,38 +1,37 @@
-# Level 2 enhancement research and consolidation
+# Level 3 enhancement research and consolidation
 
 ## Research inputs
 
 - [OWASP LLM Prompt Injection Prevention](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
-- [Temporal information extraction research](https://homes.cs.washington.edu/~weld/papers/ling-aaai10.pdf)
-- [CLI snapshot-testing guidance](https://jestjs.io/docs/snapshot-testing)
-- [RFC 8259 JSON uniqueness guidance](https://www.rfc-editor.org/rfc/rfc8259.html)
-- [Semantic Versioning for TypeScript types](https://www.semver-ts.org/)
-- [Metamorphic and deterministic replay testing](https://www.cockroachlabs.com/blog/metamorphic-testing-the-database/)
+- [Supersession requires provenance, scope, and intent](https://usebrief.com/blog/supersession/)
+- [Romanian temporal conjunctions](https://elon.io/grammar/romanian/conjunctions/temporal-deep)
+- [Multilingual safety evaluation](https://arxiv.org/html/2506.11094v2)
+- [Deterministic counterexample replay](https://github.com/fission-systems/Fission/issues/1255)
+- [Packed TypeScript consumer verification](https://github.com/TrueWill/tzientist/issues/22)
 - [CheckList behavioral NLP testing](https://aclanthology.org/2020.acl-main.442/)
-- [Packed-package consumer smoke testing](https://github.com/dev-dami/zario/pull/109)
+
+Existing core indexing, analyzer extraction, evaluation APIs, CLI commands, schemas, CI, and documentation are retained. The candidates below are new fixes or consolidations, not parallel products.
 
 ## Ranked candidates
 
-Impact, effort, and risk are qualitative engineering estimates for this offline TypeScript project.
-
 | Rank | Candidate | Impact | Effort | Risk | Decision |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Isolate fenced commands and pasted role headers from directives | Critical | Medium | Low | **Selected and implemented** |
-| 2 | Model temporal prerequisites and plan-order risks | Critical | Medium | Medium | **Selected and implemented** |
-| 3 | Expose the existing evaluator through a validated CLI and schemas | High | Medium | Low | **Selected and implemented** |
-| 4 | Harden target-scoped supersession and permission boundaries | High | Low | Low | **Selected and tested** |
-| 5 | Preserve Unicode, spaced-path, and exact-offset provenance | High | Medium | Medium | **Selected and tested** |
-| 6 | Add seeded metamorphic and deterministic replay regressions | High | Medium | Low | **Selected and implemented** |
-| 7 | Expand privacy redaction for bearer, platform, and private-key secrets | High | Low | Low | **Selected and implemented** |
-| 8 | Cover pathological inputs in the existing benchmark | High | Low | Low | **Selected and implemented** |
-| 9 | Automate packed-tarball consumer verification in CI | High | Low | Low | **Selected and implemented** |
-| 10 | Clarify end-to-end integration and upgrade flows | Medium | Low | Low | **Selected and implemented** |
-| 11 | Reject duplicate JSON object keys in the CLI | Medium | High | Medium | Deferred: requires a parser/protocol decision; RFC 8259 leaves behavior unpredictable |
-| 12 | Add worker-based server execution | Medium | High | Medium | Deferred: deployment concern, not needed for the offline CLI |
-| 13 | Add model-assisted clause proposals | Medium | High | High | Deferred: would duplicate the deterministic analyzer and violate offline operation |
-| 14 | Build a general dependency parser | Medium | High | High | Deferred: separate compartment with unclear value here |
-| 15 | Add CommonJS dual publishing | Low | Medium | Medium | Deferred: project deliberately publishes ESM only |
-| 16 | Add a checklist UI | Low | High | Medium | Deferred: explicitly outside the product scope |
+| 1 | Preserve literal case-sensitive and Unicode path identity during supersession | Critical | Low | Low | **Selected and implemented** |
+| 2 | Require directive-scoped, non-question replacement markers for supersession | Critical | Medium | Low | **Selected and implemented** |
+| 3 | Isolate single-quoted commands, inline role headers, and injection phrases | Critical | Medium | Low | **Selected and implemented** |
+| 4 | Add Romanian temporal connectors and prerequisite metadata | High | Medium | Medium | **Selected and implemented** |
+| 5 | Prevent email domains and URLs from becoming file targets | High | Low | Low | **Selected and implemented** |
+| 6 | Add safety-risk and per-language evaluation metrics | High | Medium | Low | **Selected and implemented in the existing evaluator** |
+| 7 | Add generated core state-machine replay and invariant tests | High | Medium | Low | **Selected and implemented** |
+| 8 | Cover new adversarial and temporal cases in the existing benchmark | Medium | Low | Low | **Selected and implemented** |
+| 9 | Verify packed ESM and TypeScript consumers in CI | High | Low | Low | **Selected and implemented** |
+| 10 | Clarify level-3 audit, integration, and upgrade flows | Medium | Low | Low | **Selected and implemented** |
+| 11 | Reject duplicate JSON object keys in the CLI | Medium | High | Medium | Deferred: parser/protocol decision remains unresolved |
+| 12 | Add worker-based server execution | Medium | High | Medium | Deferred: deployment concern, not required by the offline CLI |
+| 13 | Add model-assisted clause proposals | Medium | High | High | Deferred: duplicates deterministic extraction and violates offline operation |
+| 14 | Build a general dependency parser | Medium | High | High | Deferred: separate compartment with unclear value |
+| 15 | Add CommonJS dual publishing | Low | Medium | Medium | Deferred: project intentionally publishes ESM only |
+| 16 | Add a checklist UI | Low | High | Medium | Deferred: outside product scope |
 | 17 | Add cloud telemetry | Low | Medium | High | Deferred: conflicts with offline/privacy goals |
 | 18 | Add an external model evaluation service | Low | High | High | Deferred: network and runtime dependency |
 | 19 | Add database persistence | Low | High | Medium | Deferred: conflicts with stateless deterministic design |
@@ -40,11 +39,11 @@ Impact, effort, and risk are qualitative engineering estimates for this offline 
 
 ## Consolidation decision
 
-The selected items strengthen the existing core, analyzer, CLI, evaluator, and release flow. No second analyzer, telemetry pipeline, model integration, persistence layer, or permission engine was introduced. The evaluator CLI calls the same `evaluateAnalyzer` implementation as the typed API.
+The selected work strengthens intent fidelity and the existing end-to-end flow. No second analyzer, evaluator, telemetry pipeline, model integration, persistence layer, or permission engine was introduced. Evaluation safety and language metrics extend the current `evaluateAnalyzer` implementation and CLI report.
 
 ## Verification and upgrade
 
-- Current regression suite: **105/105 tests passing**.
-- `npm run consumer:check` installs the actual packed tarball into a separate ESM project and exercises root and subpath imports.
-- `npm run benchmark` covers 100,000 core notes, 10,000 conflicts, 100 bilingual messages, and pathological analyzer input.
-- Version `1.2.0` is a backward-compatible minor release under [SemVer](https://semver.org/) and [TypeScript type-versioning guidance](https://www.semver-ts.org/).
+- Current regression suite: **113/113 tests passing**.
+- `npm run consumer:check` installs the packed tarball into a separate project and verifies both ESM imports and TypeScript declarations.
+- `npm run benchmark` covers normal, conflict-heavy, pathological, quoted, inline-header, and Romanian temporal inputs.
+- Version `1.3.0` is a backward-compatible minor release under [SemVer](https://semver.org/) and [TypeScript type-versioning guidance](https://www.semver-ts.org/).

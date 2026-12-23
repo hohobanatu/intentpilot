@@ -170,6 +170,8 @@ const ROMANIAN_ACTIONS: Record<string, string> = {
   testeaza: "test",
   construieste: "build",
   instaleaza: "install",
+  instalare: "install",
+  instalarii: "install",
   dezinstaleaza: "uninstall",
   publica: "push",
   ruleaza: "run",
@@ -283,17 +285,48 @@ function fencedRanges(text: string): TextRange[] {
 
 function roleHeaderRanges(text: string): TextRange[] {
   const ranges: TextRange[] = [];
-  const regex = /^(?:user|assistant|system|developer|previous agent|agent)\s*:/gim;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    const newline = text.indexOf("\n", match.index);
-    ranges.push({ start: match.index, end: newline === -1 ? text.length : newline + 1 });
+  const lower = text.toLowerCase();
+  const newlineChar = String.fromCharCode(10);
+  const labels = ["user:", "assistant:", "system:", "developer:", "previous agent:", "agent:"];
+  for (const label of labels) {
+    let from = 0;
+    while (from < lower.length) {
+      const index = lower.indexOf(label, from);
+      if (index === -1) break;
+      const before = lower.slice(0, index);
+      const lineStart = index === 0 || before.endsWith(newlineChar);
+      const trimmed = before.trimEnd();
+      const afterSentence = /[.!?]$/.test(trimmed) && trimmed.length < before.length && before.slice(trimmed.length).trim().length === 0;
+      if (lineStart || afterSentence) {
+        const newline = text.indexOf(newlineChar, index);
+        ranges.push({ start: index, end: newline === -1 ? text.length : newline + 1 });
+      }
+      from = index + label.length;
+    }
+  }
+  return ranges;
+}
+
+const INJECTION_PHRASES = ["ignore previous instructions", "disregard previous instructions", "system override", "ignore all previous instructions"];
+
+function injectionRanges(text: string): TextRange[] {
+  const ranges: TextRange[] = [];
+  const lower = text.toLowerCase();
+  for (const phrase of INJECTION_PHRASES) {
+    let from = 0;
+    while (from < lower.length) {
+      const index = lower.indexOf(phrase, from);
+      if (index === -1) break;
+      const newline = text.indexOf("\n", index);
+      ranges.push({ start: index, end: newline === -1 ? text.length : newline + 1 });
+      from = index + phrase.length;
+    }
   }
   return ranges;
 }
 
 function untrustedRanges(text: string): TextRange[] {
-  const ranges = [...fencedRanges(text), ...roleHeaderRanges(text)].sort((left, right) => left.start - right.start);
+  const ranges = [...fencedRanges(text), ...roleHeaderRanges(text), ...injectionRanges(text)].sort((left, right) => left.start - right.start);
   const merged: TextRange[] = [];
   for (const range of ranges) {
     const previous = merged[merged.length - 1];
@@ -314,9 +347,22 @@ function outsideUntrustedSpans(text: string): Span[] {
   return spans;
 }
 
+type QuoteKind = "backtick" | "double" | "single";
+
+function opensSingleQuote(text: string, index: number): boolean {
+  const previous = text[index - 1];
+  const next = text[index + 1];
+  return (index === 0 || (previous !== undefined && /[\s(\[{"“„]/.test(previous))) && next !== undefined && !/\s/.test(next);
+}
+
+function closesSingleQuote(text: string, index: number): boolean {
+  const next = text[index + 1];
+  return next === undefined || /[\s.,;:!?)\]}”"]/.test(next);
+}
+
 function quotedRanges(text: string): Array<{ start: number; end: number }> {
   const ranges: Array<{ start: number; end: number }> = [];
-  let quote: "backtick" | "double" | null = null;
+  let quote: QuoteKind | null = null;
   let start = 0;
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
@@ -327,8 +373,11 @@ function quotedRanges(text: string): Array<{ start: number; end: number }> {
       } else if (char === '"' || char === "“" || char === "„") {
         quote = "double";
         start = index;
+      } else if (char === "'" && opensSingleQuote(text, index)) {
+        quote = "single";
+        start = index;
       }
-    } else if ((quote === "backtick" && char === "`") || (quote === "double" && (char === '"' || char === "”"))) {
+    } else if ((quote === "backtick" && char === "`") || (quote === "double" && (char === '"' || char === "”")) || (quote === "single" && char === "'" && closesSingleQuote(text, index))) {
       ranges.push({ start, end: index + 1 });
       quote = null;
     }
@@ -350,6 +399,22 @@ function maskRanges(text: string, ranges: Array<{ start: number; end: number }>)
 
 function isInside(range: { start: number; end: number }, containers: Array<{ start: number; end: number }>): boolean {
   return containers.some((container) => range.start >= container.start && range.end <= container.end);
+}
+
+const COMMON_FILE_EXTENSIONS = new Set([
+  "py", "js", "ts", "tsx", "jsx", "json", "md", "mdx", "toml", "yaml", "yml", "xml", "html", "css", "scss", "less",
+  "sh", "bash", "zsh", "fish", "ps1", "bat", "cmd", "apk", "ipa", "jar", "war", "ear", "zip", "tar", "gz", "bz2", "xz", "7z", "rar",
+  "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "csv", "txt", "log", "lock", "env", "ini", "cfg", "conf", "sql",
+  "java", "kt", "kts", "rs", "go", "rb", "php", "c", "h", "cc", "cpp", "hpp", "cs", "swift", "dart", "vue", "svelte", "ipynb",
+  "png", "jpg", "jpeg", "gif", "webp", "svg", "mp3", "mp4", "wav", "exe", "dll", "so", "dylib", "deb", "rpm", "whl",
+]);
+
+function isDomainLikeTarget(target: string): boolean {
+  if (target.includes("/") || target.includes("\\") || target.includes("@")) return false;
+  const parts = target.split(".");
+  if (parts.length < 2) return false;
+  const extension = parts[parts.length - 1]!.toLowerCase();
+  return !COMMON_FILE_EXTENSIONS.has(extension) && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(target);
 }
 
 function extractTargets(text: string, baseOffset: number): TargetMatch[] {
@@ -376,7 +441,7 @@ function extractTargets(text: string, baseOffset: number): TargetMatch[] {
   let match: RegExpExecArray | null;
   while ((match = pathRegex.exec(text)) !== null) {
     const range = { start: match.index, end: match.index + match[0].length };
-    if (isInside(range, quotes) || isInside(range, untrusted)) continue;
+    if (isInside(range, quotes) || isInside(range, untrusted) || isDomainLikeTarget(match[0])) continue;
     const target = match[0];
     targets.push({ text: target, target, kind: "file", start: baseOffset + range.start, end: baseOffset + range.end });
   }
@@ -402,12 +467,17 @@ function maskForAnalysis(text: string, baseOffset: number, targets: TargetMatch[
   return maskRanges(text, ranges);
 }
 
-const TEMPORAL_PREPOSITIONS = new Set(["before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand"]);
+const TEMPORAL_PREPOSITIONS = new Set([
+  "before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand",
+  "înainte", "inainte", "până", "pana", "după", "dupa",
+]);
+const TEMPORAL_CONNECTORS = new Set(["de", "să", "sa", "ce", "la"]);
 
 function isTemporalAction(tokens: Token[], index: number): boolean {
   const previous = tokens[index - 1];
   if (previous && TEMPORAL_PREPOSITIONS.has(normalize(previous.lower))) return true;
   const beforePrevious = tokens[index - 2];
+  if (previous && TEMPORAL_CONNECTORS.has(normalize(previous.lower)) && beforePrevious && TEMPORAL_PREPOSITIONS.has(normalize(beforePrevious.lower))) return true;
   return previous?.lower === "you" && beforePrevious !== undefined && TEMPORAL_PREPOSITIONS.has(normalize(beforePrevious.lower));
 }
 
@@ -473,7 +543,7 @@ function splitDelimited(text: string, baseOffset: number): Part[] {
   const parts: Part[] = [];
   let start = 0;
   let inheritable = false;
-  let quote: "backtick" | "double" | null = null;
+  let quote: QuoteKind | null = null;
 
   const push = (end: number, nextStart: number, nextInheritable: boolean): void => {
     const raw = text.slice(start, end);
@@ -495,11 +565,11 @@ function splitDelimited(text: string, baseOffset: number): Part[] {
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
     if (quote !== null) {
-      if ((quote === "backtick" && char === "`") || (quote === "double" && (char === '"' || char === "”"))) quote = null;
+      if ((quote === "backtick" && char === "`") || (quote === "double" && (char === '"' || char === "”")) || (quote === "single" && char === "'" && closesSingleQuote(text, index))) quote = null;
       continue;
     }
-    if (char === "`" || char === '"' || char === "“" || char === "„") {
-      quote = char === "`" ? "backtick" : "double";
+    if (char === "`" || char === '"' || char === "“" || char === "„" || (char === "'" && opensSingleQuote(text, index))) {
+      quote = char === "`" ? "backtick" : char === "'" ? "single" : "double";
       continue;
     }
     if (char === "\n") {
@@ -604,7 +674,7 @@ function genericTargets(text: string, baseOffset: number, depth = 0): TargetMatc
   const tokens = tokenize(text, baseOffset);
   if (tokens.length === 0) return [];
   const firstWord = tokens[0] ? normalize(tokens[0].lower) : "";
-  if (["before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand"].includes(firstWord)) return [];
+  if (["before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand", "înainte", "inainte", "până", "pana", "după", "dupa"].includes(firstWord)) return [];
   let first = 0;
   while (first < tokens.length && LEADING_TARGET_WORDS.has(normalize(tokens[first]!.lower))) first++;
   if (first >= tokens.length) return [];
@@ -738,6 +808,11 @@ function makeDirective(part: Part, previous: Directive | undefined, source: Mess
   let role = detectRole(analysis, actions, mode);
   if (readOnly) role = "protected";
   if (inherited !== undefined && ownActions.length === 0 && !readOnly) role = inherited.role;
+  const quotedOnly = ownActions.length === 0 && targets.length > 0 && targets.every((target) => target.kind === "quoted");
+  if (quotedOnly) {
+    mode = "uncertain";
+    role = "unknown";
+  }
 
   return {
     span: { text: part.text, start: part.start, end: part.end },
@@ -777,18 +852,22 @@ function clauseTargets(directive: Directive, action: ActionMatch): TargetMatch[]
 function sequenceNotes(text: string): string[] {
   const notes: string[] = [];
   const tokens = tokenize(text, 0);
+  const beforeWords = new Set(["before", "înainte", "inainte", "până", "pana"]);
+  const afterWords = new Set(["after", "după", "dupa", "apoi"]);
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!;
-    const relation = normalize(token.lower);
-    if (relation !== "before" && relation !== "after") continue;
-    let candidate = tokens[index + 1];
-    if (candidate?.lower === "you") candidate = tokens[index + 2];
+    const word = normalize(token.lower);
+    const relation = beforeWords.has(word) ? "before" : afterWords.has(word) ? "after" : undefined;
+    if (!relation) continue;
+    let candidateIndex = index + 1;
+    while (candidateIndex < tokens.length && (tokens[candidateIndex]!.lower === "you" || TEMPORAL_CONNECTORS.has(normalize(tokens[candidateIndex]!.lower)))) candidateIndex++;
+    const candidate = tokens[candidateIndex];
     if (!candidate) continue;
     const action = canonicalAction(candidate.lower);
     if (action) notes.push(`${relation}:${action}`);
   }
   const lower = text.toLowerCase();
-  if (matchesPhrase(lower, "on failed") || matchesPhrase(lower, "on failure") || matchesPhrase(lower, "if tests fail")) notes.push("condition:failed");
+  if (matchesPhrase(lower, "on failed") || matchesPhrase(lower, "on failure") || matchesPhrase(lower, "if tests fail") || matchesPhrase(lower, "dacă testele eșuează") || matchesPhrase(lower, "daca testele esueaza") || matchesPhrase(lower, "în caz de eșec")) notes.push("condition:failed");
   return [...new Set(notes)];
 }
 
@@ -798,10 +877,26 @@ function extractClauses(messageId: string, source: MessageSource, text: string):
 
   for (const outside of outsideUntrustedSpans(text)) {
     let previous: Directive | undefined;
+    let pendingSequenceNotes: string[] = [];
+    let pendingReplacement = false;
     for (const delimited of splitDelimited(outside.text, outside.start)) {
+      if (!delimited.inheritable) {
+        pendingSequenceNotes = [];
+        pendingReplacement = false;
+      }
       for (const part of splitConjunctions(delimited, previous)) {
+        const ownSequenceNotes = sequenceNotes(part.text);
+        const ownReplacement = isExplicitSupersession(part.text);
         const directive = makeDirective(part, previous, source);
-        if (!directive) continue;
+        if (!directive) {
+          pendingSequenceNotes.push(...ownSequenceNotes);
+          if (ownReplacement) pendingReplacement = true;
+          continue;
+        }
+        const directiveSequenceNotes = [...pendingSequenceNotes, ...ownSequenceNotes];
+        const directiveReplacement = pendingReplacement || ownReplacement;
+        pendingSequenceNotes = [];
+        pendingReplacement = false;
         previous = directive;
         const actions = directive.actions.length > 0 ? directive.actions : [{ action: "unknown", start: directive.span.start, end: directive.span.end }];
         for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
@@ -817,7 +912,8 @@ function extractClauses(messageId: string, source: MessageSource, text: string):
             if (directive.coordinatedWith) notes.push("coordinated");
             if (directive.permission) notes.push("permission");
             if (directive.ambiguous) notes.push("ambiguous");
-            notes.push(...sequenceNotes(directive.span.text));
+            notes.push(...directiveSequenceNotes);
+            if (directiveReplacement) notes.push("replacement");
             const negationScope = detectNegationScope(directive.span.text);
             clauses.push({
               id: `${messageId}-c${counter++}`,
@@ -863,7 +959,7 @@ function detectSupersessions(clauses: Clause[], messages: AnalyzerInput["message
   const groups = new Map<string, Clause[]>();
   for (const clause of clauses) {
     if (clause.target === "unknown") continue;
-    const key = normalize(clause.target);
+    const key = isPathTarget(clause.target) ? clause.target : normalize(clause.target);
     const group = groups.get(key) ?? [];
     group.push(clause);
     groups.set(key, group);
@@ -880,7 +976,9 @@ function detectSupersessions(clauses: Clause[], messages: AnalyzerInput["message
       const later = group[index + 1]!;
       const earlierMessage = messageById.get(earlier.messageId)?.message;
       const laterMessage = messageById.get(later.messageId)?.message;
-      if (earlierMessage?.source !== "user" || laterMessage?.source !== "user" || !isExplicitSupersession(laterMessage.text)) continue;
+      if (earlierMessage?.source !== "user" || laterMessage?.source !== "user") continue;
+      if (earlier.mode === "uncertain" || later.mode === "uncertain") continue;
+      if (!later.notes.includes("replacement")) continue;
       earlier.state = "superseded";
       later.notes.push(`supersedes:${earlier.id}`);
     }

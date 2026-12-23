@@ -17,6 +17,7 @@
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
           "input": { "$ref": "./analyzer.input.schema.json" },
+          "lang": { "type": "string", "enum": ["en", "ro", "mixed"] },
           "expected": {
             "type": "object",
             "required": ["clauses"],
@@ -37,6 +38,14 @@
                     "role": { "type": "string", "enum": ["input", "output", "protected", "operation", "report", "unknown"] },
                     "state": { "type": "string", "enum": ["active", "superseded", "withdrawn", "uncertain"] }
                   }
+                }
+              },
+              "risks": {
+                "type": "array",
+                "maxItems": 10000,
+                "items": {
+                  "type": "string",
+                  "enum": ["lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "wrong_sequence", "unresolved_ambiguity"]
                 }
               }
             }

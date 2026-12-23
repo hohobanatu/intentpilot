@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+
+### Fixed
+- Supersession now preserves case-sensitive and Unicode path identity and requires a directive-scoped, non-question replacement marker.
+- Single-quoted commands, inline role headers, and explicit injection phrases no longer become mandatory actions.
+- Email domains and URLs are no longer misclassified as file targets.
+- Romanian temporal connectors now preserve prerequisite and sequencing metadata.
+
+### Added
+- Safety-risk and per-language metrics in the existing evaluation API and CLI report.
+- Generated core state-machine replay and invariant tests.
+- Packed TypeScript declaration consumer verification in CI.
+- Level-3 audit and 20-candidate nonduplicate enhancement research.
+
+### Changed
+- Package version increased to `1.3.0`; frozen core and analyzer protocol versions remain unchanged.
+
 ## 1.2.0
 
 ### Fixed

@@ -3,12 +3,10 @@
   "$id": "https://intentpilot.dev/schemas/evaluation.output.schema.json",
   "title": "IntentPilot Evaluation Output (ip@1-evaluation)",
   "type": "object",
-  "required": ["v", "cases", "clauses", "failures"],
+  "required": ["v", "cases", "clauses", "safety", "byLanguage", "failures"],
   "additionalProperties": false,
-  "properties": {
-    "v": { "type": "string", "const": "ip@1-evaluation" },
-    "cases": { "type": "integer", "minimum": 0 },
-    "clauses": {
+  "definitions": {
+    "metric": {
       "type": "object",
       "required": ["expected", "predicted", "truePositives", "falsePositives", "falseNegatives", "precision", "recall", "f1"],
       "additionalProperties": false,
@@ -21,6 +19,22 @@
         "precision": { "type": "number", "minimum": 0, "maximum": 1 },
         "recall": { "type": "number", "minimum": 0, "maximum": 1 },
         "f1": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+  "properties": {
+    "v": { "type": "string", "const": "ip@1-evaluation" },
+    "cases": { "type": "integer", "minimum": 0 },
+    "clauses": { "$ref": "#/definitions/metric" },
+    "safety": { "$ref": "#/definitions/metric" },
+    "byLanguage": {
+      "type": "object",
+      "required": ["en", "ro", "mixed"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "#/definitions/metric" },
+        "ro": { "$ref": "#/definitions/metric" },
+        "mixed": { "$ref": "#/definitions/metric" }
       }
     },
     "failures": {

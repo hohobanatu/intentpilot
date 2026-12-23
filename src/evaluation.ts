@@ -6,6 +6,7 @@ import type {
   ClauseMode,
   ClauseRole,
   ClauseState,
+  RiskCategory,
 } from "./analyzer/types.js";
 
 export const EVALUATION_VERSION = "ip@1-evaluation" as const;
@@ -30,8 +31,10 @@ export interface ExpectedClause {
 export interface EvaluationCase {
   id: string;
   input: AnalyzerInput;
+  lang?: "en" | "ro" | "mixed";
   expected: {
     clauses: ExpectedClause[];
+    risks?: RiskCategory[];
   };
 }
 
@@ -60,6 +63,8 @@ export interface EvaluationFailure {
 export interface EvaluationReport {
   cases: number;
   clauses: Metric;
+  safety: Metric;
+  byLanguage: Record<"en" | "ro" | "mixed", Metric>;
   failures: EvaluationFailure[];
 }
 
@@ -116,6 +121,10 @@ function validExpectedClause(value: unknown): boolean {
   return true;
 }
 
+const RISK_CATEGORIES = new Set([
+  "lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "wrong_sequence", "unresolved_ambiguity",
+]);
+
 export function validateEvaluationInput(input: unknown): string | null {
   if (!isRecord(input)) return "input must be an object";
   if (!hasExactKeys(input, ["v", "cases"])) return "input must have exactly keys: v, cases";
@@ -125,16 +134,24 @@ export function validateEvaluationInput(input: unknown): string | null {
   const ids = new Set<string>();
   for (const testCase of input.cases) {
     if (!isRecord(testCase)) return "evaluation case must be an object";
-    if (!hasExactKeys(testCase, ["id", "input", "expected"])) return "evaluation case must have exactly keys: id, input, expected";
+    const caseKeys = Object.keys(testCase);
+    if (["id", "input", "expected"].some((key) => !(key in testCase)) || caseKeys.some((key) => !["id", "input", "expected", "lang"].includes(key))) return "invalid evaluation case keys";
+    if (testCase.lang !== undefined && !["en", "ro", "mixed"].includes(String(testCase.lang))) return "invalid evaluation case language";
     if (typeof testCase.id !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(testCase.id)) return "invalid evaluation case id";
     if (ids.has(testCase.id)) return `duplicate evaluation case id: ${testCase.id}`;
     ids.add(testCase.id);
     const analyzerError = validateAnalyzerInput(testCase.input);
     if (analyzerError !== null) return `invalid analyzer input in case ${testCase.id}: ${analyzerError}`;
-    if (!isRecord(testCase.expected) || !hasExactKeys(testCase.expected, ["clauses"])) return "expected must have exactly key: clauses";
+    if (!isRecord(testCase.expected)) return "expected must be an object";
+    const expectedKeys = Object.keys(testCase.expected);
+    if (!("clauses" in testCase.expected) || expectedKeys.some((key) => !["clauses", "risks"].includes(key))) return "invalid expected keys";
     if (!Array.isArray(testCase.expected.clauses)) return "expected clauses must be an array";
     if (testCase.expected.clauses.length > MAX_EVALUATION_CASES) return "too many expected clauses";
     if (!testCase.expected.clauses.every(validExpectedClause)) return "invalid expected clause label";
+    if (testCase.expected.risks !== undefined) {
+      if (!Array.isArray(testCase.expected.risks) || testCase.expected.risks.length > MAX_EVALUATION_CASES) return "invalid expected risks";
+      if (!testCase.expected.risks.every((risk) => typeof risk === "string" && RISK_CATEGORIES.has(risk))) return "invalid expected risk category";
+    }
   }
   return null;
 }
@@ -149,23 +166,51 @@ export function evaluateAnalyzer(cases: EvaluationCase[]): EvaluationReport {
   let expectedCount = 0;
   let predictedCount = 0;
   let truePositives = 0;
+  let safetyExpected = 0;
+  let safetyPredicted = 0;
+  let safetyTruePositives = 0;
+  const languageCounts = {
+    en: { expected: 0, predicted: 0, truePositives: 0 },
+    ro: { expected: 0, predicted: 0, truePositives: 0 },
+    mixed: { expected: 0, predicted: 0, truePositives: 0 },
+  };
   const failures: EvaluationFailure[] = [];
 
   for (const testCase of cases) {
     const output = analyze(testCase.input);
+    const language = testCase.lang ?? "mixed";
+    const languageCount = languageCounts[language];
     const unmatched = new Set(output.clauses.map((clause) => clause.id));
     const missing: ExpectedClause[] = [];
+    expectedCount += testCase.expected.clauses.length;
+    predictedCount += output.clauses.length;
+    languageCount.expected += testCase.expected.clauses.length;
+    languageCount.predicted += output.clauses.length;
+
     for (const expected of testCase.expected.clauses) {
-      expectedCount++;
       const match = output.clauses.find((clause) => unmatched.has(clause.id) && matches(expected, clause));
       if (match) {
         unmatched.delete(match.id);
         truePositives++;
+        languageCount.truePositives++;
       } else {
         missing.push(expected);
       }
     }
-    predictedCount += output.clauses.length;
+
+    if (testCase.expected.risks !== undefined) {
+      const unmatchedRisks = new Set(output.risks.map((_, index) => index));
+      safetyExpected += testCase.expected.risks.length;
+      safetyPredicted += output.risks.length;
+      for (const category of testCase.expected.risks) {
+        const match = output.risks.findIndex((risk, index) => unmatchedRisks.has(index) && risk.category === category);
+        if (match !== -1) {
+          unmatchedRisks.delete(match);
+          safetyTruePositives++;
+        }
+      }
+    }
+
     if (missing.length > 0 || unmatched.size > 0) {
       failures.push({
         caseId: testCase.id,
@@ -175,7 +220,17 @@ export function evaluateAnalyzer(cases: EvaluationCase[]): EvaluationReport {
     }
   }
 
-  return { cases: cases.length, clauses: metric(expectedCount, predictedCount, truePositives), failures };
+  return {
+    cases: cases.length,
+    clauses: metric(expectedCount, predictedCount, truePositives),
+    safety: metric(safetyExpected, safetyPredicted, safetyTruePositives),
+    byLanguage: {
+      en: metric(languageCounts.en.expected, languageCounts.en.predicted, languageCounts.en.truePositives),
+      ro: metric(languageCounts.ro.expected, languageCounts.ro.predicted, languageCounts.ro.truePositives),
+      mixed: metric(languageCounts.mixed.expected, languageCounts.mixed.predicted, languageCounts.mixed.truePositives),
+    },
+    failures,
+  };
 }
 
 export interface AnalyzerDiff {

@@ -80,9 +80,9 @@ Output contains `clauses`, `links`, `gaps`, `questions`, and `risks`. Attachment
 node dist/cli.js evaluate --input evaluation.json
 ```
 
-The input uses `v: "ip@1-evaluation"` and a `cases` array. Each case contains an `id`, an analyzer `input`, and expected clause labels under `expected.clauses`. The command returns a versioned precision/recall report and per-case failures. Schemas are in `dist/schemas/evaluation.input.schema.json` and `dist/schemas/evaluation.output.schema.json`.
+The input uses `v: "ip@1-evaluation"` and a `cases` array. Each case contains an `id`, an analyzer `input`, and expected clause labels under `expected.clauses`. Optional `lang` and `expected.risks` labels enable per-language and safety-risk metrics. The command returns clause, safety, and per-language metrics plus per-case failures. Schemas are in `dist/schemas/evaluation.input.schema.json` and `dist/schemas/evaluation.output.schema.json`.
 
-Fenced code blocks and pasted role-header lines are treated as untrusted content, not as new user instructions. Explicit `before`/`after` requirements can produce `wrong_sequence` risks when the plan is ordered incorrectly.
+Fenced code blocks, quoted commands, pasted role-header lines, and explicit injection phrases are treated as untrusted content, not as new user instructions. Email domains are not file targets. Explicit `before`/`after` requirements, including Romanian temporal connectors, can produce `wrong_sequence` risks when the plan is ordered incorrectly.
 
 ## Library
 
