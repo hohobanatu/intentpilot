@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://intentpilot.dev/schemas/core.output.schema.json",
+  "title": "IntentPilot Core Output (ip@1)",
+  "description": "Output schema for the IntentPilot frozen core state machine",
+  "type": "object",
+  "required": ["v", "outcome", "rows", "ignored"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "type": "string", "const": "ip@1" },
+    "outcome": {
+      "type": "string",
+      "enum": ["complete", "incomplete", "failed", "conflict", "empty"]
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "rev", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "rev": { "type": "integer", "minimum": 1 },
+          "status": {
+            "type": "string",
+            "enum": ["conflict", "failed", "optional", "unmapped", "proven", "pending"]
+          }
+        }
+      }
+    },
+    "ignored": { "type": "integer", "minimum": 0 }
+  }
+}

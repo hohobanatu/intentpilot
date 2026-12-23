@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://intentpilot.dev/schemas/core.input.schema.json",
+  "title": "IntentPilot Core Input (ip@1)",
+  "description": "Input schema for the IntentPilot frozen core state machine",
+  "type": "object",
+  "required": ["v", "events"],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "type": "string",
+      "const": "ip@1"
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "oneOf": [
+          {
+            "title": "AddEvent",
+            "type": "object",
+            "required": ["kind", "id", "mode", "action", "target"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "add" },
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "mode": { "type": "string", "enum": ["must", "forbid", "optional"] },
+              "action": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "target": { "type": "string", "minLength": 1, "maxLength": 512 }
+            }
+          },
+          {
+            "title": "ReviseEvent",
+            "type": "object",
+            "required": ["kind", "id", "mode", "action", "target"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "revise" },
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "mode": { "type": "string", "enum": ["must", "forbid", "optional"] },
+              "action": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "target": { "type": "string", "minLength": 1, "maxLength": 512 }
+            }
+          },
+          {
+            "title": "WithdrawEvent",
+            "type": "object",
+            "required": ["kind", "id"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "withdraw" },
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }
+            }
+          },
+          {
+            "title": "MapEvent",
+            "type": "object",
+            "required": ["kind", "id", "step"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "map" },
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "step": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }
+            }
+          },
+          {
+            "title": "ProofEvent",
+            "type": "object",
+            "required": ["kind", "id", "rev", "result"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "proof" },
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "rev": { "type": "integer", "minimum": 1 },
+              "result": { "type": "string", "enum": ["pass", "fail", "unknown"] }
+            }
+          },
+          {
+            "title": "NoteEvent",
+            "type": "object",
+            "required": ["kind", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "const": "note" },
+              "text": { "type": "string", "maxLength": 4096 }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

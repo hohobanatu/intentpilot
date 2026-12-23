@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://intentpilot.dev/schemas/analyzer.output.schema.json",
+  "title": "IntentPilot Analyzer Output (ip@1-analysis)",
+  "description": "Output schema for the IntentPilot bilingual analyzer",
+  "type": "object",
+  "required": ["v", "clauses", "links", "gaps", "questions", "risks"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "type": "string", "const": "ip@1-analysis" },
+    "clauses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "messageId", "start", "end", "mode", "action", "target", "role", "state", "lang", "negationScope", "confidence", "notes"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "messageId": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "start": { "type": "integer", "minimum": 0 },
+          "end": { "type": "integer", "minimum": 0 },
+          "mode": { "type": "string", "enum": ["must", "forbid", "optional", "conditional", "uncertain"] },
+          "action": { "type": "string" },
+          "target": { "type": "string" },
+          "role": { "type": "string", "enum": ["input", "output", "protected", "operation", "report", "unknown"] },
+          "state": { "type": "string", "enum": ["active", "superseded", "withdrawn", "uncertain"] },
+          "lang": { "type": "string", "enum": ["en", "ro", "mixed"] },
+          "negationScope": { "type": "array", "items": { "type": "string" } },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clauseId", "stepId", "relation", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "clauseId": { "type": "string" },
+          "stepId": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "relation": { "type": "string", "enum": ["covers", "partial", "contradicts", "uncertain"] },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clauseId", "kind", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "clauseId": { "type": "string" },
+          "kind": { "type": "string", "enum": ["missing", "partial"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "clauseIds", "text", "priority"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "clauseIds": { "type": "array", "items": { "type": "string" } },
+          "text": { "type": "string" },
+          "priority": { "type": "string", "enum": ["low", "medium", "high"] }
+        }
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["category", "clauseIds", "stepIds", "severity", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "unresolved_ambiguity"]
+          },
+          "clauseIds": { "type": "array", "items": { "type": "string" } },
+          "stepIds": { "type": "array", "items": { "type": "string" } },
+          "severity": { "type": "string", "enum": ["info", "warning", "error"] },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  }
+}
