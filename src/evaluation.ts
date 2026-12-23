@@ -1,4 +1,4 @@
-import { analyze } from "./analyzer/engine.js";
+import { analyze, validateAnalyzerInput } from "./analyzer/engine.js";
 import type {
   AnalyzerInput,
   AnalyzerOutput,
@@ -7,6 +7,16 @@ import type {
   ClauseRole,
   ClauseState,
 } from "./analyzer/types.js";
+
+export const EVALUATION_VERSION = "ip@1-evaluation" as const;
+export const MAX_EVALUATION_CASES = 10_000;
+
+export class EvaluationInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EvaluationInputError";
+  }
+}
 
 export interface ExpectedClause {
   messageId?: string;
@@ -23,6 +33,11 @@ export interface EvaluationCase {
   expected: {
     clauses: ExpectedClause[];
   };
+}
+
+export interface EvaluationInput {
+  v: typeof EVALUATION_VERSION;
+  cases: EvaluationCase[];
 }
 
 export interface Metric {
@@ -75,6 +90,59 @@ function metric(expected: number, predicted: number, truePositives: number): Met
     recall,
     f1,
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(value: Record<string, unknown>, keys: string[]): boolean {
+  const actual = Object.keys(value).sort();
+  const expected = [...keys].sort();
+  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
+}
+
+function validExpectedClause(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const allowed = new Set(["messageId", "action", "target", "mode", "role", "state"]);
+  const keys = Object.keys(value);
+  if (keys.length === 0 || keys.some((key) => !allowed.has(key))) return false;
+  for (const [key, field] of Object.entries(value)) {
+    if (key === "mode" && !["must", "forbid", "optional", "conditional", "uncertain"].includes(String(field))) return false;
+    if (key === "role" && !["input", "output", "protected", "operation", "report", "unknown"].includes(String(field))) return false;
+    if (key === "state" && !["active", "superseded", "withdrawn", "uncertain"].includes(String(field))) return false;
+    if (["messageId", "action", "target"].includes(key) && typeof field !== "string") return false;
+  }
+  return true;
+}
+
+export function validateEvaluationInput(input: unknown): string | null {
+  if (!isRecord(input)) return "input must be an object";
+  if (!hasExactKeys(input, ["v", "cases"])) return "input must have exactly keys: v, cases";
+  if (input.v !== EVALUATION_VERSION) return `v must be "${EVALUATION_VERSION}"`;
+  if (!Array.isArray(input.cases)) return "cases must be an array";
+  if (input.cases.length > MAX_EVALUATION_CASES) return "too many evaluation cases";
+  const ids = new Set<string>();
+  for (const testCase of input.cases) {
+    if (!isRecord(testCase)) return "evaluation case must be an object";
+    if (!hasExactKeys(testCase, ["id", "input", "expected"])) return "evaluation case must have exactly keys: id, input, expected";
+    if (typeof testCase.id !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(testCase.id)) return "invalid evaluation case id";
+    if (ids.has(testCase.id)) return `duplicate evaluation case id: ${testCase.id}`;
+    ids.add(testCase.id);
+    const analyzerError = validateAnalyzerInput(testCase.input);
+    if (analyzerError !== null) return `invalid analyzer input in case ${testCase.id}: ${analyzerError}`;
+    if (!isRecord(testCase.expected) || !hasExactKeys(testCase.expected, ["clauses"])) return "expected must have exactly key: clauses";
+    if (!Array.isArray(testCase.expected.clauses)) return "expected clauses must be an array";
+    if (testCase.expected.clauses.length > MAX_EVALUATION_CASES) return "too many expected clauses";
+    if (!testCase.expected.clauses.every(validExpectedClause)) return "invalid expected clause label";
+  }
+  return null;
+}
+
+export function evaluateAnalyzerInput(input: unknown): EvaluationReport {
+  const error = validateEvaluationInput(input);
+  if (error !== null) throw new EvaluationInputError(error);
+  return evaluateAnalyzer((input as EvaluationInput).cases);
 }
 
 export function evaluateAnalyzer(cases: EvaluationCase[]): EvaluationReport {

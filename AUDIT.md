@@ -37,3 +37,15 @@ Audited the TypeScript ESM library, CLI, frozen `ip@1` core, `ip@1-analysis` ana
 - Self-authored fixtures are regression tests, not external validation. An independently labeled bilingual evaluation set is still needed.
 - JSON parsing and analysis are synchronous CPU work. The standalone CLI is appropriate for batch use; a server embedding should use a worker or queue for untrusted workloads.
 - No third-party mutation-testing framework was added because the project intentionally has zero new dependencies. Regression tests cover the critical mutation targets directly.
+
+## Level 2 audit addendum
+
+The 90-test baseline was green, but adversarial probes found three release-blocking semantic gaps:
+
+1. Fenced commands could become actionable targets when a fence followed prose.
+2. A pasted `User:` header could be promoted into a real install directive.
+3. `before install` could be interpreted as a second install requirement instead of a prerequisite relation.
+
+These are fixed in the existing analyzer through untrusted-span isolation, temporal action filtering, exact-span preservation, and deterministic `before`/`after`/`condition` metadata. Plan-order violations now produce `wrong_sequence` risks. The level-2 suite also covers limited approvals, assistant-plan supersession, Unicode/spaced targets, evaluation CLI validation, expanded redaction, and seeded replay. Current result: **105/105 tests passing**.
+
+Duplicate-key parser changes, worker deployment, model-assisted extraction, persistence, telemetry, and automatic permission grants were deliberately excluded from this release to avoid duplicate compartments or violate the offline/safety contract. See [ENHANCEMENTS.md](ENHANCEMENTS.md) for all 20 ranked candidates and deferral reasons.

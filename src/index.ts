@@ -33,9 +33,15 @@ export {
 export { analyze, AnalyzerInputError, redactSensitive, validateAnalyzerInput } from "./analyzer/engine.js";
 export {
   evaluateAnalyzer,
+  evaluateAnalyzerInput,
+  validateEvaluationInput,
+  EvaluationInputError,
+  EVALUATION_VERSION,
+  MAX_EVALUATION_CASES,
   diffAnalyzerOutputs,
   serializeAnalyzerOutput,
   type EvaluationCase,
+  type EvaluationInput,
   type ExpectedClause,
   type EvaluationReport,
   type EvaluationFailure,

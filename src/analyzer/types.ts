@@ -79,6 +79,7 @@ export type RiskCategory =
   | "false_coverage"
   | "authority_upgrade"
   | "wrong_supersession"
+  | "wrong_sequence"
   | "unresolved_ambiguity";
 
 export interface Risk {

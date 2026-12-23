@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+### Fixed
+- Fenced commands and pasted role-header lines no longer become actionable directives.
+- Temporal prepositions no longer create duplicate requirements; incorrect prerequisite ordering produces `wrong_sequence` risks.
+- English repair/resolve paraphrases canonicalize consistently with fix.
+- Bearer, platform-token, and private-key diagnostics are redacted.
+
+### Added
+- Validated `evaluate` CLI command and evaluation input/output schemas.
+- Seeded metamorphic replay tests and pathological-input benchmarks.
+- Packed-tarball external ESM consumer verification in CI and `npm run verify`.
+- Expanded level-2 audit and 20-candidate enhancement research.
+
+### Changed
+- Package version increased to `1.2.0`; frozen core and analyzer protocol versions remain unchanged.
+
 ## 1.1.0
 
 ### Fixed

@@ -8,7 +8,7 @@ IntentPilot helps orchestrators verify that coding-agent plans cover user requir
 
 - **Frozen core (`ip@1`)**: event-sourced tracking of requested changes, revisions, plan-step mappings, and proof results. The core has no I/O, clock, randomness, or runtime dependencies.
 - **Bilingual analyzer (`ip@1-analysis`)**: offline rule-based clause extraction for English and Romanian, including diacritic variants, coordinated directives, protected targets, and untrusted-source marking.
-- **Evaluation API**: precision/recall metrics and deterministic snapshot diffs.
+- **Evaluation API and CLI**: precision/recall metrics, deterministic snapshot diffs, and validated labeled-case evaluation.
 - **Hardened CLI**: bounded input streaming, strict arguments, and stable JSON error contracts.
 
 ## Requirements
@@ -74,6 +74,16 @@ Input:
 
 Output contains `clauses`, `links`, `gaps`, `questions`, and `risks`. Attachment, tool, and assistant sources are marked untrusted and cannot become user directives.
 
+### Evaluate labeled cases
+
+```bash
+node dist/cli.js evaluate --input evaluation.json
+```
+
+The input uses `v: "ip@1-evaluation"` and a `cases` array. Each case contains an `id`, an analyzer `input`, and expected clause labels under `expected.clauses`. The command returns a versioned precision/recall report and per-case failures. Schemas are in `dist/schemas/evaluation.input.schema.json` and `dist/schemas/evaluation.output.schema.json`.
+
+Fenced code blocks and pasted role-header lines are treated as untrusted content, not as new user instructions. Explicit `before`/`after` requirements can produce `wrong_sequence` risks when the plan is ordered incorrectly.
+
 ## Library
 
 ```typescript
@@ -119,11 +129,12 @@ npm run typecheck
 npm test
 npm run audit:runtime
 npm run pack:check
+npm run consumer:check
 npm run benchmark
 npm run verify
 ```
 
-`npm test` builds first through `pretest`. CI runs typecheck, tests, runtime audit, package dry-run, and benchmark.
+`npm test` builds first through `pretest`. CI runs typecheck, tests, runtime audit, package dry-run, an external packed-tarball ESM consumer check, and benchmark. `npm run verify` includes the consumer check.
 
 ## Resource limits
 

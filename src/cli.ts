@@ -2,9 +2,10 @@
 import { createReadStream } from "node:fs";
 import { check, InvalidInputError } from "./core/engine.js";
 import { analyze, AnalyzerInputError } from "./analyzer/engine.js";
+import { evaluateAnalyzerInput, EvaluationInputError, EVALUATION_VERSION } from "./evaluation.js";
 
 const DEFAULT_MAX_INPUT_BYTES = 256 * 1024 * 1024;
-const USAGE = "Usage: intentpilot <check|analyze> --input FILE [--max-input-bytes N]";
+const USAGE = "Usage: intentpilot <check|analyze|evaluate> --input FILE [--max-input-bytes N]";
 
 type ReadResult =
   | { ok: true; data: unknown }
@@ -49,7 +50,7 @@ async function readInputFile(filePath: string, maxBytes: number): Promise<ReadRe
 }
 
 interface CliOptions {
-  command: "check" | "analyze";
+  command: "check" | "analyze" | "evaluate";
   input: string;
   maxInputBytes: number;
 }
@@ -57,7 +58,7 @@ interface CliOptions {
 function parseOptions(args: string[]): CliOptions | "help" {
   if (args.includes("--help") || args.includes("-h")) return "help";
   const command = args[0];
-  if (command !== "check" && command !== "analyze") throw new Error("unknown command");
+  if (command !== "check" && command !== "analyze" && command !== "evaluate") throw new Error("unknown command");
   let input: string | undefined;
   let maxInputBytes = DEFAULT_MAX_INPUT_BYTES;
   for (let index = 1; index < args.length; index++) {
@@ -103,10 +104,13 @@ async function main(): Promise<void> {
   }
 
   try {
-    const output = options.command === "check" ? check(result.data) : analyze(result.data);
+    let output: object;
+    if (options.command === "check") output = check(result.data);
+    else if (options.command === "analyze") output = analyze(result.data);
+    else output = { v: EVALUATION_VERSION, ...evaluateAnalyzerInput(result.data) };
     writeStdout(output);
   } catch (error) {
-    if (error instanceof InvalidInputError || error instanceof AnalyzerInputError) fail("INVALID_INPUT", 3);
+    if (error instanceof InvalidInputError || error instanceof AnalyzerInputError || error instanceof EvaluationInputError) fail("INVALID_INPUT", 3);
     else fail("IO_OR_INTERNAL", 2);
   }
 }

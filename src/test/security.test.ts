@@ -22,6 +22,16 @@ describe("security: bounded and redacted analysis", () => {
     assert.ok(redacted.includes("[REDACTED]"));
   });
 
+  test("bearer tokens, platform tokens, and private keys are redacted", () => {
+    const privateKey = "-----BEGIN PRIVATE KEY-----\\nfake-key-material\\n-----END PRIVATE KEY-----";
+    const redacted = redactSensitive(`Authorization: Bearer abcdefghijkl mnop ghp_abcdefghijklmnopqrstuvwxyz sk_abcdefghijklmnop ${privateKey}`);
+    assert.ok(!redacted.includes("abcdefghijkl"));
+    assert.ok(!redacted.includes("ghp_abcdefghijklmnopqrstuvwxyz"));
+    assert.ok(!redacted.includes("sk_abcdefghijklmnop"));
+    assert.ok(!redacted.includes("fake-key-material"));
+    assert.ok(redacted.includes("[REDACTED_PRIVATE_KEY]"));
+  });
+
   test("default diagnostics do not disclose raw secret values", () => {
     const result = analyze(input("Fix password=supersecret"));
     const diagnostics = JSON.stringify({ gaps: result.gaps, questions: result.questions, risks: result.risks });

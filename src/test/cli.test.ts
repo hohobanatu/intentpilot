@@ -72,6 +72,28 @@ describe("cli: hardened input and errors", () => {
     }
   });
 
+  test("evaluate command returns a versioned metrics report", () => {
+    const directory = mkdtempSync(join(tmpdir(), "intentpilot-cli-"));
+    try {
+      const file = join(directory, "evaluation.json");
+      writeFileSync(file, JSON.stringify({
+        v: "ip@1-evaluation",
+        cases: [{
+          id: "case1",
+          input: { v: "ip@1-analysis", messages: [{ id: "u1", source: "user", text: "Add tests" }], steps: [] },
+          expected: { clauses: [{ action: "add" }] },
+        }],
+      }));
+      const result = run(["evaluate", "--input", file]);
+      assert.equal(result.status, 0);
+      const output = JSON.parse(result.stdout);
+      assert.equal(output.v, "ip@1-evaluation");
+      assert.equal(output.clauses.recall, 1);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   test("unknown arguments fail closed with usage on stderr", () => {
     const result = run(["check", "--input", "file", "--unknown"]);
     assert.equal(result.status, 2);

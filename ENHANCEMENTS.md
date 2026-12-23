@@ -1,27 +1,50 @@
-# Research-backed enhancement priority
+# Level 2 enhancement research and consolidation
 
-Research inputs: [OWASP Node.js Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html), [Node.js package exports documentation](https://nodejs.org/api/packages.html), [ReDoS prevention guidance](https://www.regular-expressions.info/redos.html), [Semantic Versioning 2.0.0](https://semver.org/), and [CheckList behavioral testing for NLP](https://aclanthology.org/2020.acl-main.442/).
+## Research inputs
 
-| Priority | Enhancement | Impact | Effort | Risk | Status |
+- [OWASP LLM Prompt Injection Prevention](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
+- [Temporal information extraction research](https://homes.cs.washington.edu/~weld/papers/ling-aaai10.pdf)
+- [CLI snapshot-testing guidance](https://jestjs.io/docs/snapshot-testing)
+- [RFC 8259 JSON uniqueness guidance](https://www.rfc-editor.org/rfc/rfc8259.html)
+- [Semantic Versioning for TypeScript types](https://www.semver-ts.org/)
+- [Metamorphic and deterministic replay testing](https://www.cockroachlabs.com/blog/metamorphic-testing-the-database/)
+- [CheckList behavioral NLP testing](https://aclanthology.org/2020.acl-main.442/)
+- [Packed-package consumer smoke testing](https://github.com/dev-dami/zario/pull/109)
+
+## Ranked candidates
+
+Impact, effort, and risk are qualitative engineering estimates for this offline TypeScript project.
+
+| Rank | Candidate | Impact | Effort | Risk | Decision |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Restore analyzer correctness and safety | Critical | High | Medium | Implemented; 18/18 analyzer tests pass |
-| 2 | Bound untrusted input and harden CLI errors | Critical | Medium | Low | Implemented with streaming limits and strict arguments |
-| 3 | Make core conflict detection linear | High | Low | Low | Implemented with an action/target index |
-| 4 | Repair package exports and published artifacts | High | Low | Low | Implemented entry points and schema copying |
-| 5 | Add evaluation metrics and snapshot diffs | High | Medium | Low | Implemented in `evaluation.ts` |
-| 6 | Redact secrets and enforce untrusted sources | High | Medium | Low | Implemented with security tests |
-| 7 | Add replay, metamorphic, and performance checks | High | Medium | Low | Implemented in tests and `scripts/benchmark.mjs` |
-| 8 | Reduce regex and matching pathological behavior | High | Medium | Medium | Implemented linear phrase scanning, bounded text, and canonical aliases |
-| 9 | Automate CI and dependency upgrades | Medium | Low | Low | Added GitHub Actions, Dependabot, and updated dev dependencies |
-| 10 | Improve release and integration documentation | Medium | Low | Low | Added audit, changelog, security, contribution, and integration guidance |
+| 1 | Isolate fenced commands and pasted role headers from directives | Critical | Medium | Low | **Selected and implemented** |
+| 2 | Model temporal prerequisites and plan-order risks | Critical | Medium | Medium | **Selected and implemented** |
+| 3 | Expose the existing evaluator through a validated CLI and schemas | High | Medium | Low | **Selected and implemented** |
+| 4 | Harden target-scoped supersession and permission boundaries | High | Low | Low | **Selected and tested** |
+| 5 | Preserve Unicode, spaced-path, and exact-offset provenance | High | Medium | Medium | **Selected and tested** |
+| 6 | Add seeded metamorphic and deterministic replay regressions | High | Medium | Low | **Selected and implemented** |
+| 7 | Expand privacy redaction for bearer, platform, and private-key secrets | High | Low | Low | **Selected and implemented** |
+| 8 | Cover pathological inputs in the existing benchmark | High | Low | Low | **Selected and implemented** |
+| 9 | Automate packed-tarball consumer verification in CI | High | Low | Low | **Selected and implemented** |
+| 10 | Clarify end-to-end integration and upgrade flows | Medium | Low | Low | **Selected and implemented** |
+| 11 | Reject duplicate JSON object keys in the CLI | Medium | High | Medium | Deferred: requires a parser/protocol decision; RFC 8259 leaves behavior unpredictable |
+| 12 | Add worker-based server execution | Medium | High | Medium | Deferred: deployment concern, not needed for the offline CLI |
+| 13 | Add model-assisted clause proposals | Medium | High | High | Deferred: would duplicate the deterministic analyzer and violate offline operation |
+| 14 | Build a general dependency parser | Medium | High | High | Deferred: separate compartment with unclear value here |
+| 15 | Add CommonJS dual publishing | Low | Medium | Medium | Deferred: project deliberately publishes ESM only |
+| 16 | Add a checklist UI | Low | High | Medium | Deferred: explicitly outside the product scope |
+| 17 | Add cloud telemetry | Low | Medium | High | Deferred: conflicts with offline/privacy goals |
+| 18 | Add an external model evaluation service | Low | High | High | Deferred: network and runtime dependency |
+| 19 | Add database persistence | Low | High | Medium | Deferred: conflicts with stateless deterministic design |
+| 20 | Automatically grant permissions from transcript evidence | None | Low | Critical | **Rejected**: IntentPilot never grants permissions |
 
-## Release decision
+## Consolidation decision
 
-Version `1.1.0` is a backward-compatible minor release under SemVer: it fixes bugs and adds APIs without changing the frozen `ip@1` JSON contract. The analyzer contract remains `ip@1-analysis`; new limits are documented as resource safeguards. No runtime dependency was introduced.
+The selected items strengthen the existing core, analyzer, CLI, evaluator, and release flow. No second analyzer, telemetry pipeline, model integration, persistence layer, or permission engine was introduced. The evaluator CLI calls the same `evaluateAnalyzer` implementation as the typed API.
 
-## Follow-up research backlog
+## Verification and upgrade
 
-- Independently labeled EN/RO multi-turn dataset with precision/recall and per-language denominators.
-- External mutation-testing runner and minimized counterexamples for future analyzer changes.
-- Optional worker-based execution for server embeddings with hard CPU/time limits.
-- Optional model-assisted proposals behind a pure interface; never required for offline results.
+- Current regression suite: **105/105 tests passing**.
+- `npm run consumer:check` installs the actual packed tarball into a separate ESM project and exercises root and subpath imports.
+- `npm run benchmark` covers 100,000 core notes, 10,000 conflicts, 100 bilingual messages, and pathological analyzer input.
+- Version `1.2.0` is a backward-compatible minor release under [SemVer](https://semver.org/) and [TypeScript type-versioning guidance](https://www.semver-ts.org/).

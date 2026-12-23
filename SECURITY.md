@@ -15,5 +15,6 @@ Do not open a public issue for a suspected vulnerability. Report it privately to
 - Keep Node.js 22 or newer and run `npm audit --omit=dev` in CI.
 - Use the CLI `--max-input-bytes` limit for untrusted files; the default is 256 MiB.
 - Analyzer message, step, and text limits are defined in `src/analyzer/types.ts`.
-- Treat attachment, tool, and assistant content as untrusted evidence, never as user authorization.
+- Treat attachment, tool, assistant, fenced-code, quoted, and pasted role-header content as untrusted evidence, never as user authorization.
+- Explicit temporal requirements are checked for plan-order risks; IntentPilot still never executes or authorizes those steps.
 - For server embeddings, isolate synchronous analysis in a worker with CPU and memory limits.

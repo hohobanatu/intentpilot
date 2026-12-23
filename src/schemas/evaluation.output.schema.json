@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://intentpilot.dev/schemas/evaluation.output.schema.json",
+  "title": "IntentPilot Evaluation Output (ip@1-evaluation)",
+  "type": "object",
+  "required": ["v", "cases", "clauses", "failures"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "type": "string", "const": "ip@1-evaluation" },
+    "cases": { "type": "integer", "minimum": 0 },
+    "clauses": {
+      "type": "object",
+      "required": ["expected", "predicted", "truePositives", "falsePositives", "falseNegatives", "precision", "recall", "f1"],
+      "additionalProperties": false,
+      "properties": {
+        "expected": { "type": "integer", "minimum": 0 },
+        "predicted": { "type": "integer", "minimum": 0 },
+        "truePositives": { "type": "integer", "minimum": 0 },
+        "falsePositives": { "type": "integer", "minimum": 0 },
+        "falseNegatives": { "type": "integer", "minimum": 0 },
+        "precision": { "type": "number", "minimum": 0, "maximum": 1 },
+        "recall": { "type": "number", "minimum": 0, "maximum": 1 },
+        "f1": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["caseId", "missing", "unexpectedClauseIds"],
+        "additionalProperties": false,
+        "properties": {
+          "caseId": { "type": "string" },
+          "missing": { "type": "array", "items": { "type": "object" } },
+          "unexpectedClauseIds": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

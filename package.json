@@ -1,6 +1,6 @@
 {
   "name": "intentpilot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Deterministic bilingual request coverage and change analyzer for coding agents",
   "type": "module",
   "main": "./dist/index.js",
@@ -51,8 +51,9 @@
     "test:watch": "npm run build && tsc -p tsconfig.test.json && node --test --watch \"dist-test/test/**/*.test.js\"",
     "audit:runtime": "npm audit --omit=dev --audit-level=high",
     "pack:check": "npm pack --dry-run",
+    "consumer:check": "npm run build && node scripts/consumer-smoke.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs",
-    "verify": "npm run typecheck && npm test && npm run audit:runtime && npm run pack:check",
+    "verify": "npm run typecheck && npm test && npm run audit:runtime && npm run pack:check && npm run consumer:check",
     "prepublishOnly": "npm run build"
   },
   "engines": {

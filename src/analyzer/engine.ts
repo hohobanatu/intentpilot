@@ -204,6 +204,8 @@ for (const verb of RO_ACTION_VERBS) {
 for (const [alias, action] of Object.entries({
   "back up": "backup",
   "roll back": "rollback",
+  repair: "fix",
+  resolve: "fix",
   "read-only": "read",
   "read only": "read",
   approved: "approve",
@@ -236,6 +238,80 @@ function tokenize(text: string, baseOffset: number): Token[] {
     });
   }
   return tokens;
+}
+
+interface TextRange {
+  start: number;
+  end: number;
+}
+
+function fencedRanges(text: string): TextRange[] {
+  const ranges: TextRange[] = [];
+  let openMarker: "`" | "~" | undefined;
+  let fenceStart = 0;
+  let index = 0;
+  while (index < text.length) {
+    if (openMarker === undefined) {
+      if (text.startsWith("```", index)) {
+        openMarker = "`";
+        fenceStart = index;
+        index += 3;
+        continue;
+      }
+      if (text.startsWith("~~~", index)) {
+        openMarker = "~";
+        fenceStart = index;
+        index += 3;
+        continue;
+      }
+    } else if (openMarker === "`" && text.startsWith("```", index)) {
+      ranges.push({ start: fenceStart, end: index + 3 });
+      openMarker = undefined;
+      index += 3;
+      continue;
+    } else if (openMarker === "~" && text.startsWith("~~~", index)) {
+      ranges.push({ start: fenceStart, end: index + 3 });
+      openMarker = undefined;
+      index += 3;
+      continue;
+    }
+    index++;
+  }
+  if (openMarker !== undefined) ranges.push({ start: fenceStart, end: text.length });
+  return ranges;
+}
+
+function roleHeaderRanges(text: string): TextRange[] {
+  const ranges: TextRange[] = [];
+  const regex = /^(?:user|assistant|system|developer|previous agent|agent)\s*:/gim;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const newline = text.indexOf("\n", match.index);
+    ranges.push({ start: match.index, end: newline === -1 ? text.length : newline + 1 });
+  }
+  return ranges;
+}
+
+function untrustedRanges(text: string): TextRange[] {
+  const ranges = [...fencedRanges(text), ...roleHeaderRanges(text)].sort((left, right) => left.start - right.start);
+  const merged: TextRange[] = [];
+  for (const range of ranges) {
+    const previous = merged[merged.length - 1];
+    if (previous && range.start <= previous.end) previous.end = Math.max(previous.end, range.end);
+    else merged.push({ ...range });
+  }
+  return merged;
+}
+
+function outsideUntrustedSpans(text: string): Span[] {
+  const spans: Span[] = [];
+  let start = 0;
+  for (const range of untrustedRanges(text)) {
+    if (range.start > start) spans.push({ text: text.slice(start, range.start), start, end: range.start });
+    start = Math.max(start, range.end);
+  }
+  if (start < text.length) spans.push({ text: text.slice(start), start, end: text.length });
+  return spans;
 }
 
 function quotedRanges(text: string): Array<{ start: number; end: number }> {
@@ -279,7 +355,9 @@ function isInside(range: { start: number; end: number }, containers: Array<{ sta
 function extractTargets(text: string, baseOffset: number): TargetMatch[] {
   const targets: TargetMatch[] = [];
   const quotes = quotedRanges(text);
+  const untrusted = untrustedRanges(text);
   for (const quote of quotes) {
+    if (isInside(quote, untrusted)) continue;
     const contentStart = quote.start + 1;
     const contentEnd = quote.end > contentStart ? quote.end - 1 : quote.end;
     const target = text.slice(contentStart, contentEnd);
@@ -298,7 +376,7 @@ function extractTargets(text: string, baseOffset: number): TargetMatch[] {
   let match: RegExpExecArray | null;
   while ((match = pathRegex.exec(text)) !== null) {
     const range = { start: match.index, end: match.index + match[0].length };
-    if (isInside(range, quotes)) continue;
+    if (isInside(range, quotes) || isInside(range, untrusted)) continue;
     const target = match[0];
     targets.push({ text: target, target, kind: "file", start: baseOffset + range.start, end: baseOffset + range.end });
   }
@@ -306,7 +384,7 @@ function extractTargets(text: string, baseOffset: number): TargetMatch[] {
   const bareRegex = /\b(README|Makefile|Dockerfile|LICENSE|CHANGELOG)\b/g;
   while ((match = bareRegex.exec(text)) !== null) {
     const range = { start: match.index, end: match.index + match[0].length };
-    if (isInside(range, quotes)) continue;
+    if (isInside(range, quotes) || isInside(range, untrusted)) continue;
     const target = match[1]!;
     targets.push({ text: target, target, kind: "file", start: baseOffset + range.start, end: baseOffset + range.end });
   }
@@ -317,11 +395,20 @@ function extractTargets(text: string, baseOffset: number): TargetMatch[] {
 }
 
 function maskForAnalysis(text: string, baseOffset: number, targets: TargetMatch[]): string {
-  const ranges = quotedRanges(text).map((range) => ({ start: range.start, end: range.end }));
+  const ranges = [...quotedRanges(text), ...untrustedRanges(text)].map((range) => ({ start: range.start, end: range.end }));
   for (const target of targets) {
     ranges.push({ start: target.start - baseOffset, end: target.end - baseOffset });
   }
   return maskRanges(text, ranges);
+}
+
+const TEMPORAL_PREPOSITIONS = new Set(["before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand"]);
+
+function isTemporalAction(tokens: Token[], index: number): boolean {
+  const previous = tokens[index - 1];
+  if (previous && TEMPORAL_PREPOSITIONS.has(normalize(previous.lower))) return true;
+  const beforePrevious = tokens[index - 2];
+  return previous?.lower === "you" && beforePrevious !== undefined && TEMPORAL_PREPOSITIONS.has(normalize(beforePrevious.lower));
 }
 
 function findActions(text: string, baseOffset: number): ActionMatch[] {
@@ -330,18 +417,18 @@ function findActions(text: string, baseOffset: number): ActionMatch[] {
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!;
     const next = tokens[index + 1];
-    if (token.lower === "back" && next?.lower === "up") {
+    if (!isTemporalAction(tokens, index) && token.lower === "back" && next?.lower === "up") {
       actions.push({ action: "backup", start: token.start, end: next.end });
       index++;
       continue;
     }
-    if (token.lower === "roll" && next?.lower === "back") {
+    if (!isTemporalAction(tokens, index) && token.lower === "roll" && next?.lower === "back") {
       actions.push({ action: "rollback", start: token.start, end: next.end });
       index++;
       continue;
     }
     const action = canonicalAction(token.lower);
-    if (action) actions.push({ action, start: token.start, end: token.end });
+    if (action && !isTemporalAction(tokens, index)) actions.push({ action, start: token.start, end: token.end });
   }
   return actions;
 }
@@ -516,6 +603,8 @@ const TARGET_CUT_WORDS = new Set([
 function genericTargets(text: string, baseOffset: number, depth = 0): TargetMatch[] {
   const tokens = tokenize(text, baseOffset);
   if (tokens.length === 0) return [];
+  const firstWord = tokens[0] ? normalize(tokens[0].lower) : "";
+  if (["before", "after", "prior", "until", "if", "when", "dacă", "daca", "când", "cand"].includes(firstWord)) return [];
   let first = 0;
   while (first < tokens.length && LEADING_TARGET_WORDS.has(normalize(tokens[first]!.lower))) first++;
   if (first >= tokens.length) return [];
@@ -685,46 +774,67 @@ function clauseTargets(directive: Directive, action: ActionMatch): TargetMatch[]
   return contextTarget ? [contextTarget] : [actionTarget(action.action, directive)];
 }
 
+function sequenceNotes(text: string): string[] {
+  const notes: string[] = [];
+  const tokens = tokenize(text, 0);
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!;
+    const relation = normalize(token.lower);
+    if (relation !== "before" && relation !== "after") continue;
+    let candidate = tokens[index + 1];
+    if (candidate?.lower === "you") candidate = tokens[index + 2];
+    if (!candidate) continue;
+    const action = canonicalAction(candidate.lower);
+    if (action) notes.push(`${relation}:${action}`);
+  }
+  const lower = text.toLowerCase();
+  if (matchesPhrase(lower, "on failed") || matchesPhrase(lower, "on failure") || matchesPhrase(lower, "if tests fail")) notes.push("condition:failed");
+  return [...new Set(notes)];
+}
+
 function extractClauses(messageId: string, source: MessageSource, text: string): Clause[] {
   const clauses: Clause[] = [];
-  let previous: Directive | undefined;
   let counter = 0;
 
-  for (const delimited of splitDelimited(text, 0)) {
-    for (const part of splitConjunctions(delimited, previous)) {
-      const directive = makeDirective(part, previous, source);
-      if (!directive) continue;
-      previous = directive;
-      const actions = directive.actions.length > 0 ? directive.actions : [{ action: "unknown", start: directive.span.start, end: directive.span.end }];
-      for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
-        const action = actions[actionIndex]!;
-        let targets = clauseTargets(directive, action);
-        if (actions.length > 1 && directive.targets.length > 0) {
-          targets = [directive.targets[actionIndex] ?? directive.targets[0]!];
-        }
-        for (const target of targets) {
-          const notes: string[] = [];
-          if (source !== "user") notes.push(`source:${source}`);
-          if (directive.actionsInherited) notes.push("inherited");
-          if (directive.coordinatedWith) notes.push("coordinated");
-          if (directive.permission) notes.push("permission");
-          if (directive.ambiguous) notes.push("ambiguous");
-          const negationScope = detectNegationScope(directive.span.text);
-          clauses.push({
-            id: `${messageId}-c${counter++}`,
-            messageId,
-            start: directive.span.start,
-            end: directive.span.end,
-            mode: directive.mode,
-            action: action.action,
-            target: target.target,
-            role: directive.role,
-            state: directive.ambiguous ? "uncertain" : "active",
-            lang: detectLanguage(tokenize(directive.span.text, directive.span.start)),
-            negationScope,
-            confidence: directive.ambiguous || action.action === "unknown" ? "low" : directive.actionsInherited ? "medium" : "high",
-            notes,
-          });
+  for (const outside of outsideUntrustedSpans(text)) {
+    let previous: Directive | undefined;
+    for (const delimited of splitDelimited(outside.text, outside.start)) {
+      for (const part of splitConjunctions(delimited, previous)) {
+        const directive = makeDirective(part, previous, source);
+        if (!directive) continue;
+        previous = directive;
+        const actions = directive.actions.length > 0 ? directive.actions : [{ action: "unknown", start: directive.span.start, end: directive.span.end }];
+        for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
+          const action = actions[actionIndex]!;
+          let targets = clauseTargets(directive, action);
+          if (actions.length > 1 && directive.targets.length > 0) {
+            targets = [directive.targets[actionIndex] ?? directive.targets[0]!];
+          }
+          for (const target of targets) {
+            const notes: string[] = [];
+            if (source !== "user") notes.push(`source:${source}`);
+            if (directive.actionsInherited) notes.push("inherited");
+            if (directive.coordinatedWith) notes.push("coordinated");
+            if (directive.permission) notes.push("permission");
+            if (directive.ambiguous) notes.push("ambiguous");
+            notes.push(...sequenceNotes(directive.span.text));
+            const negationScope = detectNegationScope(directive.span.text);
+            clauses.push({
+              id: `${messageId}-c${counter++}`,
+              messageId,
+              start: directive.span.start,
+              end: directive.span.end,
+              mode: directive.mode,
+              action: action.action,
+              target: target.target,
+              role: directive.role,
+              state: directive.ambiguous ? "uncertain" : "active",
+              lang: detectLanguage(tokenize(directive.span.text, directive.span.start)),
+              negationScope,
+              confidence: directive.ambiguous || action.action === "unknown" ? "low" : directive.actionsInherited ? "medium" : "high",
+              notes,
+            });
+          }
         }
       }
     }
@@ -853,9 +963,41 @@ function linkClausesToSteps(clauses: Clause[], steps: AnalyzerInput["steps"]): C
 
 const SECRET_ASSIGNMENT_PATTERN = /((?:api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*)[^\s,;]+/gi;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
+const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const TOKEN_PATTERNS: Array<RegExp> = [
+  /\b(?:ghp|github_pat)_[A-Za-z0-9]{20,}\b/g,
+  /\b(?:sk|pk)_[A-Za-z0-9]{16,}\b/g,
+];
+
+function redactPrivateKeys(text: string): string {
+  let result = text;
+  let cursor = 0;
+  while (cursor < result.length) {
+    const begin = result.indexOf("-----BEGIN ", cursor);
+    if (begin === -1) break;
+    const headerEnd = result.indexOf("\n", begin);
+    const header = result.slice(begin, headerEnd === -1 ? result.length : headerEnd);
+    if (!header.includes("PRIVATE KEY")) {
+      cursor = begin + 11;
+      continue;
+    }
+    const end = result.indexOf("-----END ", headerEnd === -1 ? begin : headerEnd);
+    if (end === -1) return result.slice(0, begin) + "[REDACTED_PRIVATE_KEY]";
+    const endLine = result.indexOf("\n", end);
+    const finish = endLine === -1 ? result.length : endLine;
+    result = result.slice(0, begin) + "[REDACTED_PRIVATE_KEY]" + result.slice(finish);
+    cursor = begin + "[REDACTED_PRIVATE_KEY]".length;
+  }
+  return result;
+}
 
 export function redactSensitive(text: string): string {
-  return text.replace(SECRET_ASSIGNMENT_PATTERN, "$1[REDACTED]").replace(JWT_PATTERN, "[REDACTED]");
+  let result = text
+    .replace(BEARER_PATTERN, "Bearer [REDACTED]")
+    .replace(SECRET_ASSIGNMENT_PATTERN, "$1[REDACTED]")
+    .replace(JWT_PATTERN, "[REDACTED]");
+  for (const pattern of TOKEN_PATTERNS) result = result.replace(pattern, "[REDACTED]");
+  return redactPrivateKeys(result);
 }
 
 function safeLabel(clause: Clause): string {
@@ -931,6 +1073,57 @@ function detectRisks(clauses: Clause[], links: Map<string, ClauseLink[]>, messag
   return risks;
 }
 
+function detectSequenceRisks(clauses: Clause[], steps: AnalyzerInput["steps"]): Risk[] {
+  const risks: Risk[] = [];
+  const seen = new Set<string>();
+  const stepData = steps.map((step, index) => ({
+    step,
+    index,
+    actions: stepActions(step.text),
+    normalizedText: normalize(step.text),
+  }));
+  const addRisk = (clause: Clause, note: string, stepIds: string[]): void => {
+    const key = `${clause.id}:${note}:${stepIds.join(":")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    risks.push({
+      category: "wrong_sequence",
+      clauseIds: [clause.id],
+      stepIds,
+      severity: "error",
+      description: `Sequence clause ${clause.id} is ordered incorrectly in the plan`,
+    });
+  };
+
+  for (const clause of clauses) {
+    if (clause.state !== "active") continue;
+    for (const note of clause.notes) {
+      if (note.startsWith("before:") || note.startsWith("after:")) {
+        const relation = note.startsWith("before:") ? "before" : "after";
+        const referenced = note.slice(relation.length + 1);
+        const ownSteps = stepData.filter((step) => step.actions.has(clause.action));
+        const referencedSteps = stepData.filter((step) => step.actions.has(referenced) || containsNormalizedPhraseReady(step.normalizedText, referenced));
+        for (const own of ownSteps) {
+          for (const reference of referencedSteps) {
+            const wrong = relation === "before" ? own.index > reference.index : own.index < reference.index;
+            if (wrong) addRisk(clause, note, [reference.step.id, own.step.id]);
+          }
+        }
+      }
+      if (note === "condition:failed" && clause.action === "rollback") {
+        const rollbackSteps = stepData.filter((step) => step.actions.has("rollback"));
+        const testSteps = stepData.filter((step) => step.actions.has("test") || (step.actions.has("run") && step.normalizedText.includes("smoke")));
+        for (const rollback of rollbackSteps) {
+          for (const test of testSteps) {
+            if (rollback.index < test.index) addRisk(clause, note, [test.step.id, rollback.step.id]);
+          }
+        }
+      }
+    }
+  }
+  return risks;
+}
+
 export function analyze(input: unknown): AnalyzerOutput {
   const error = validateAnalyzerInput(input);
   if (error !== null) throw new AnalyzerInputError(error);
@@ -945,6 +1138,6 @@ export function analyze(input: unknown): AnalyzerOutput {
     links,
     gaps: detectGaps(clauses, linksByClause),
     questions: detectQuestions(clauses, validInput.messages),
-    risks: detectRisks(clauses, linksByClause, validInput.messages),
+    risks: [...detectRisks(clauses, linksByClause, validInput.messages), ...detectSequenceRisks(clauses, validInput.steps)],
   };
 }

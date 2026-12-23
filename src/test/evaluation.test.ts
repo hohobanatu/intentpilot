@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { analyze } from "../analyzer/engine.js";
-import { diffAnalyzerOutputs, evaluateAnalyzer, serializeAnalyzerOutput } from "../evaluation.js";
+import { diffAnalyzerOutputs, evaluateAnalyzer, evaluateAnalyzerInput, serializeAnalyzerOutput, validateEvaluationInput, EvaluationInputError, EVALUATION_VERSION } from "../evaluation.js";
 import type { AnalyzerInput } from "../analyzer/types.js";
 
 function input(text: string, step = "Add tests"): AnalyzerInput {
@@ -60,5 +60,15 @@ describe("evaluation: metrics and snapshots", () => {
       addedRisks: [],
       removedRisks: [],
     });
+  });
+
+  test("evaluation input validates labels and replays through the public API", () => {
+    const value = {
+      v: EVALUATION_VERSION,
+      cases: [{ id: "case1", input: input("Add tests"), expected: { clauses: [{ action: "add" }] } }],
+    };
+    assert.equal(validateEvaluationInput(value), null);
+    assert.equal(evaluateAnalyzerInput(value).clauses.recall, 1);
+    assert.throws(() => evaluateAnalyzerInput({ ...value, cases: [{ ...value.cases[0], expected: { clauses: [{}] } }] }), EvaluationInputError);
   });
 });
