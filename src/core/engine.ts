@@ -37,7 +37,8 @@ export function check(input: unknown): CoreOutput {
     applyEvent(event, states, addOrder, (n) => (ignored += n));
   }
 
-  const rows = computeRows(states, addOrder);
+  const conflictIndex = buildConflictIndex(states);
+  const rows = computeRows(states, addOrder, conflictIndex);
   const outcome = computeOutcome(rows, states);
 
   return {
@@ -131,27 +132,46 @@ function latestProof(state: IdState): "pass" | "fail" | "unknown" | null {
   return result ?? null;
 }
 
-function hasConflict(states: Map<string, IdState>, state: IdState): boolean {
-  if (state.mode !== "must" && state.mode !== "forbid") return false;
-  for (const other of states.values()) {
-    if (!other.active || other.id === state.id) continue;
-    if (other.mode === state.mode) continue;
-    if (other.mode !== "must" && other.mode !== "forbid") continue;
-    if (other.action === state.action && other.target === state.target) {
-      return true;
-    }
-  }
-  return false;
+interface ConflictIndexEntry {
+  must: boolean;
+  forbid: boolean;
 }
 
-function computeRows(states: Map<string, IdState>, addOrder: string[]): CoreRow[] {
+function conflictKey(action: string, target: string): string {
+  return JSON.stringify([action, target]);
+}
+
+function buildConflictIndex(states: Map<string, IdState>): Map<string, ConflictIndexEntry> {
+  const index = new Map<string, ConflictIndexEntry>();
+  for (const state of states.values()) {
+    if (!state.active || (state.mode !== "must" && state.mode !== "forbid")) continue;
+    const key = conflictKey(state.action, state.target);
+    const entry = index.get(key) ?? { must: false, forbid: false };
+    entry[state.mode] = true;
+    index.set(key, entry);
+  }
+  return index;
+}
+
+function hasConflict(state: IdState, index: Map<string, ConflictIndexEntry>): boolean {
+  if (state.mode !== "must" && state.mode !== "forbid") return false;
+  const entry = index.get(conflictKey(state.action, state.target));
+  if (!entry) return false;
+  return state.mode === "must" ? entry.forbid : entry.must;
+}
+
+function computeRows(
+  states: Map<string, IdState>,
+  addOrder: string[],
+  conflictIndex: Map<string, ConflictIndexEntry>,
+): CoreRow[] {
   const rows: CoreRow[] = [];
   for (const id of addOrder) {
     const state = states.get(id)!;
     if (!state.active) continue;
 
     let status: RowStatus;
-    if (hasConflict(states, state)) {
+    if (hasConflict(state, conflictIndex)) {
       status = "conflict";
     } else {
       const proof = latestProof(state);

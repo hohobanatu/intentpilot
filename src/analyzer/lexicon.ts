@@ -11,6 +11,7 @@ export const EN_ACTION_VERBS = new Set([
   "save", "export", "download", "upload", "backup", "restore", "rollback",
   "write", "read", "analyze", "explain", "document", "report", "compare",
   "rename", "move", "copy", "refactor", "optimize", "format", "lint",
+  "proceed", "approve", "approved", "keep", "preserve", "read-only",
 ]);
 
 // ─── Romanian action verbs (with common variants) ───
@@ -18,10 +19,10 @@ export const RO_ACTION_VERBS = new Set([
   "adaugă", "adauga", "șterge", "sterge", "elimina", "elimină", "elimina",
   "actualizează", "actualizeaza", "modifică", "modifica", "schimbă", "schimba",
   "editează", "editeaza", "creează", "creeaza", "generează", "genereaza",
-  "repară", "repara", "remediază", "remediaza", "rezolvă", "rezolva",
+  "repară", "repara", "repari", "remediază", "remediaza", "rezolvă", "rezolva",
   "auditează", "auditeaza", "analizează", "analizeaza", "verifică", "verifica",
   "testează", "testeaza", "construiește", "construieste", "build",
-  "instalează", "instaleaza", "dezinstalează", "dezinstaleaza",
+  "instalează", "instaleaza", "instalare", "instalarii", "dezinstalează", "dezinstaleaza",
   "publică", "publica", "push", "commit", "rulează", "ruleaza", "execută", "executa",
   "salvează", "salveaza", "exportă", "exporta", "descarcă", "descarca",
   "backup", "restaurează", "restaureaza", "retrogradează", "retrogradeaza",
@@ -76,8 +77,8 @@ export const QUESTION_WORDS_EN = new Set(["what", "why", "how", "when", "where",
 export const QUESTION_WORDS_RO = new Set(["ce", "de ce", "cum", "când", "cand", "unde", "cine", "care", "este", "sunt", "a fost", "au fost", "a", "au", "poate", "pot"]);
 
 // ─── Supersession patterns ───
-export const SUPERSESSION_RO = ["acum", "în schimb", "in schimb", "în loc de", "in loc de", "corectează", "corecteaza", "revizuiește", "revizuiesti", "schimbă", "schimba"];
-export const SUPERSESSION_EN = ["now", "instead", "in place of", "correction", "correct", "revise", "revised", "change of plan", "update:", "actually,"];
+export const SUPERSESSION_RO = ["în schimb", "in schimb", "în loc de", "in loc de", "corectează", "corecteaza", "revizuiește", "revizuiesti"];
+export const SUPERSESSION_EN = ["instead", "in place of", "correction", "correct", "revise", "revised", "change of plan", "update:", "actually,"];
 
 // ─── Attachment / untrusted source markers ───
 export const UNTRUSTED_MARKERS = ["attachment says", "the attachment states", "in the attached file", "log says", "the log shows", "previous agent said", "quoted", ">"];

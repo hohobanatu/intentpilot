@@ -1,83 +1,118 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { check, InvalidInputError } from "./core/engine.js";
-import { analyze } from "./analyzer/engine.js";
+import { analyze, AnalyzerInputError } from "./analyzer/engine.js";
+import { evaluateAnalyzerInput, EvaluationInputError, EVALUATION_VERSION } from "./evaluation.js";
 
-function writeStderr(msg: string): void {
-  process.stderr.write(msg + "\n");
+const DEFAULT_MAX_INPUT_BYTES = 256 * 1024 * 1024;
+const USAGE = "Usage: intentpilot <check|analyze|evaluate> --input FILE [--max-input-bytes N]";
+
+type ReadResult =
+  | { ok: true; data: unknown }
+  | { ok: false; error: "io" | "json" | "size" };
+
+function writeStderr(message: string): void {
+  process.stderr.write(message + "\n");
 }
 
-function writeStdout(json: object): void {
-  process.stdout.write(JSON.stringify(json) + "\n");
+function writeStdout(value: object): void {
+  process.stdout.write(JSON.stringify(value) + "\n");
 }
 
-function readInputFile(filePath: string): { ok: true; data: unknown } | { ok: false; error: "io" | "json" } {
-  let raw: string;
+function fail(error: "INVALID_INPUT" | "IO_OR_INTERNAL", exitCode: 2 | 3): void {
+  writeStdout({ error });
+  process.exitCode = exitCode;
+}
+
+async function readInputFile(filePath: string, maxBytes: number): Promise<ReadResult> {
+  const chunks: Buffer[] = [];
+  let total = 0;
   try {
-    raw = readFileSync(filePath, "utf-8");
+    const stream = createReadStream(filePath);
+    for await (const chunk of stream) {
+      const buffer = chunk as Buffer;
+      total += buffer.length;
+      if (total > maxBytes) {
+        stream.destroy();
+        return { ok: false, error: "size" };
+      }
+      chunks.push(buffer);
+    }
+    const raw = Buffer.concat(chunks, total).toString("utf8");
+    try {
+      return { ok: true, data: JSON.parse(raw) as unknown };
+    } catch {
+      return { ok: false, error: "json" };
+    }
   } catch {
     return { ok: false, error: "io" };
   }
-  try {
-    return { ok: true, data: JSON.parse(raw) };
-  } catch {
-    return { ok: false, error: "json" };
-  }
 }
 
-function main(): void {
-  const args = process.argv.slice(2);
+interface CliOptions {
+  command: "check" | "analyze" | "evaluate";
+  input: string;
+  maxInputBytes: number;
+}
 
-  if (args.length < 1) {
-    writeStderr("Usage: intentpilot <check|analyze> --input FILE");
-    process.exit(2);
-  }
-
+function parseOptions(args: string[]): CliOptions | "help" {
+  if (args.includes("--help") || args.includes("-h")) return "help";
   const command = args[0];
-  const inputFlagIndex = args.indexOf("--input");
-  if (inputFlagIndex === -1 || inputFlagIndex + 1 >= args.length) {
-    writeStderr("Missing --input FILE argument");
-    process.exit(2);
-  }
-  const filePath = args[inputFlagIndex + 1]!;
-
-  const result = readInputFile(filePath);
-  if (!result.ok) {
-    if (result.error === "io") {
-      writeStdout({ error: "IO_OR_INTERNAL" });
-      process.exit(2);
+  if (command !== "check" && command !== "analyze" && command !== "evaluate") throw new Error("unknown command");
+  let input: string | undefined;
+  let maxInputBytes = DEFAULT_MAX_INPUT_BYTES;
+  for (let index = 1; index < args.length; index++) {
+    const argument = args[index]!;
+    if (argument === "--input" && input === undefined) {
+      const value = args[index + 1];
+      if (!value) throw new Error("missing input");
+      input = value;
+      index++;
+    } else if (argument === "--max-input-bytes") {
+      const value = args[index + 1];
+      const parsed = value === undefined ? Number.NaN : Number(value);
+      if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new Error("invalid size");
+      maxInputBytes = parsed;
+      index++;
     } else {
-      writeStdout({ error: "INVALID_INPUT" });
-      process.exit(3);
+      throw new Error("unknown argument");
     }
   }
+  if (!input) throw new Error("missing input");
+  return { command, input, maxInputBytes };
+}
 
-  if (command === "check") {
-    try {
-      const output = check(result.data);
-      writeStdout(output);
-      process.exit(0);
-    } catch (err) {
-      if (err instanceof InvalidInputError) {
-        writeStdout({ error: "INVALID_INPUT" });
-        process.exit(3);
-      }
-      writeStdout({ error: "IO_OR_INTERNAL" });
-      process.exit(2);
-    }
-  } else if (command === "analyze") {
-    try {
-      const output = analyze(result.data);
-      writeStdout(output);
-      process.exit(0);
-    } catch {
-      writeStdout({ error: "INVALID_INPUT" });
-      process.exit(3);
-    }
-  } else {
-    writeStderr(`Unknown command: ${command}`);
-    process.exit(2);
+async function main(): Promise<void> {
+  let options: CliOptions | "help";
+  try {
+    options = parseOptions(process.argv.slice(2));
+  } catch {
+    writeStderr(USAGE);
+    process.exitCode = 2;
+    return;
+  }
+  if (options === "help") {
+    writeStderr(USAGE);
+    return;
+  }
+
+  const result = await readInputFile(options.input, options.maxInputBytes);
+  if (!result.ok) {
+    if (result.error === "io") fail("IO_OR_INTERNAL", 2);
+    else fail("INVALID_INPUT", 3);
+    return;
+  }
+
+  try {
+    let output: object;
+    if (options.command === "check") output = check(result.data);
+    else if (options.command === "analyze") output = analyze(result.data);
+    else output = { v: EVALUATION_VERSION, ...evaluateAnalyzerInput(result.data) };
+    writeStdout(output);
+  } catch (error) {
+    if (error instanceof InvalidInputError || error instanceof AnalyzerInputError || error instanceof EvaluationInputError) fail("INVALID_INPUT", 3);
+    else fail("IO_OR_INTERNAL", 2);
   }
 }
 
-main();
+void main().catch(() => fail("IO_OR_INTERNAL", 2));

@@ -81,7 +81,7 @@
         "properties": {
           "category": {
             "type": "string",
-            "enum": ["lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "unresolved_ambiguity"]
+            "enum": ["lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "wrong_sequence", "unresolved_ambiguity"]
           },
           "clauseIds": { "type": "array", "items": { "type": "string" } },
           "stepIds": { "type": "array", "items": { "type": "string" } },

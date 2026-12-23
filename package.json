@@ -1,6 +1,6 @@
 {
   "name": "intentpilot",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Deterministic bilingual request coverage and change analyzer for coding agents",
   "type": "module",
   "main": "./dist/index.js",
@@ -17,28 +17,51 @@
     "./analyzer": {
       "types": "./dist/analyzer.d.ts",
       "import": "./dist/analyzer.js"
-    }
+    },
+    "./evaluation": {
+      "types": "./dist/evaluation.d.ts",
+      "import": "./dist/evaluation.js"
+    },
+    "./schemas/*": "./dist/schemas/*",
+    "./package.json": "./package.json"
   },
   "bin": {
     "intentpilot": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LIMITATIONS.md",
+    "INTEGRATION.md",
+    "AUDIT.md",
+    "ENHANCEMENTS.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
   ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "clean": "node scripts/clean.mjs",
+    "build": "npm run clean && tsc -p tsconfig.build.json && node scripts/copy-schemas.mjs",
     "build:watch": "tsc -p tsconfig.build.json --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"dist/test/**/*.test.js\"", 
-    "test:watch": "node --test --watch dist/test/",
+    "pretest": "npm run build && tsc -p tsconfig.test.json",
+    "test": "node --test \"dist-test/test/**/*.test.js\"",
+    "test:watch": "npm run build && tsc -p tsconfig.test.json && node --test --watch \"dist-test/test/**/*.test.js\"",
+    "audit:runtime": "npm audit --omit=dev --audit-level=high",
+    "pack:check": "npm pack --dry-run",
+    "consumer:check": "npm run build && node scripts/consumer-smoke.mjs",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "verify": "npm run typecheck && npm test && npm run audit:runtime && npm run pack:check && npm run consumer:check",
     "prepublishOnly": "npm run build"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "^5.5.0"
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   },
   "license": "MIT",
   "author": "IntentPilot",

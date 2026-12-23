@@ -6,6 +6,11 @@
 export const ANALYZER_VERSION = "ip@1-analysis" as const;
 export type AnalyzerVersion = typeof ANALYZER_VERSION;
 
+export const MAX_ANALYZER_MESSAGES = 100_000;
+export const MAX_ANALYZER_STEPS = 100_000;
+export const MAX_ANALYZER_MESSAGE_TEXT_LENGTH = 1_000_000;
+export const MAX_ANALYZER_STEP_TEXT_LENGTH = 100_000;
+
 export type MessageSource = "user" | "assistant" | "attachment" | "tool";
 
 export interface AnalyzerMessage {
@@ -74,6 +79,7 @@ export type RiskCategory =
   | "false_coverage"
   | "authority_upgrade"
   | "wrong_supersession"
+  | "wrong_sequence"
   | "unresolved_ambiguity";
 
 export interface Risk {

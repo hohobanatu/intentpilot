@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://intentpilot.dev/schemas/evaluation.input.schema.json",
+  "title": "IntentPilot Evaluation Input (ip@1-evaluation)",
+  "type": "object",
+  "required": ["v", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "type": "string", "const": "ip@1-evaluation" },
+    "cases": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": ["id", "input", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "input": { "$ref": "./analyzer.input.schema.json" },
+          "lang": { "type": "string", "enum": ["en", "ro", "mixed"] },
+          "expected": {
+            "type": "object",
+            "required": ["clauses"],
+            "additionalProperties": false,
+            "properties": {
+              "clauses": {
+                "type": "array",
+                "maxItems": 10000,
+                "items": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "messageId": { "type": "string" },
+                    "action": { "type": "string" },
+                    "target": { "type": "string" },
+                    "mode": { "type": "string", "enum": ["must", "forbid", "optional", "conditional", "uncertain"] },
+                    "role": { "type": "string", "enum": ["input", "output", "protected", "operation", "report", "unknown"] },
+                    "state": { "type": "string", "enum": ["active", "superseded", "withdrawn", "uncertain"] }
+                  }
+                }
+              },
+              "risks": {
+                "type": "array",
+                "maxItems": 10000,
+                "items": {
+                  "type": "string",
+                  "enum": ["lost_prohibition", "invented_obligation", "false_coverage", "authority_upgrade", "wrong_supersession", "wrong_sequence", "unresolved_ambiguity"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
