@@ -1,0 +1,64 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { analyze } from "../analyzer/engine.js";
+import { diffAnalyzerOutputs, evaluateAnalyzer, serializeAnalyzerOutput } from "../evaluation.js";
+import type { AnalyzerInput } from "../analyzer/types.js";
+
+function input(text: string, step = "Add tests"): AnalyzerInput {
+  return { v: "ip@1-analysis", messages: [{ id: "u1", source: "user", text }], steps: [{ id: "s1", text: step }] };
+}
+
+describe("evaluation: metrics and snapshots", () => {
+  test("computes precision and recall with explicit denominators", () => {
+    const report = evaluateAnalyzer([
+      { id: "one", input: input("Add tests"), expected: { clauses: [{ action: "add" }] } },
+      { id: "two", input: input("Fix bug"), expected: { clauses: [{ action: "add" }] } },
+    ]);
+    assert.equal(report.cases, 2);
+    assert.equal(report.clauses.expected, 2);
+    assert.ok(report.clauses.predicted >= 2);
+    assert.equal(report.clauses.truePositives, 1);
+    assert.equal(report.clauses.recall, 0.5);
+    assert.ok(report.failures.some((failure) => failure.caseId === "two"));
+  });
+
+  test("empty evaluation has defined neutral metrics", () => {
+    const report = evaluateAnalyzer([]);
+    assert.equal(report.clauses.precision, 1);
+    assert.equal(report.clauses.recall, 1);
+    assert.equal(report.clauses.f1, 1);
+  });
+
+  test("zero predictions do not produce perfect precision", () => {
+    const report = evaluateAnalyzer([
+      { id: "missing", input: input("hello", "No matching step"), expected: { clauses: [{ action: "add" }] } },
+    ]);
+    assert.equal(report.clauses.precision, 0);
+    assert.equal(report.clauses.recall, 0);
+    assert.equal(report.clauses.f1, 0);
+  });
+
+  test("snapshot diff identifies changed clauses and deterministic serialization", () => {
+    const before = analyze(input("Add tests"));
+    const after = analyze(input("Add tests", "Fix bug"));
+    assert.equal(serializeAnalyzerOutput(before), serializeAnalyzerOutput(analyze(input("Add tests"))));
+    const diff = diffAnalyzerOutputs(before, after);
+    assert.equal(diff.equal, false);
+    assert.ok(diff.addedLinks.length > 0 || diff.removedLinks.length > 0 || diff.addedGaps.length > 0 || diff.removedGaps.length > 0);
+    assert.deepEqual(diffAnalyzerOutputs(before, before), {
+      equal: true,
+      versionChanged: false,
+      addedClauseIds: [],
+      removedClauseIds: [],
+      changedClauseIds: [],
+      addedLinks: [],
+      removedLinks: [],
+      addedGaps: [],
+      removedGaps: [],
+      addedQuestions: [],
+      removedQuestions: [],
+      addedRisks: [],
+      removedRisks: [],
+    });
+  });
+});

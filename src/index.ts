@@ -30,9 +30,24 @@ export {
   type Outcome,
 } from "./core/types.js";
 
-export { analyze } from "./analyzer/engine.js";
+export { analyze, AnalyzerInputError, redactSensitive, validateAnalyzerInput } from "./analyzer/engine.js";
+export {
+  evaluateAnalyzer,
+  diffAnalyzerOutputs,
+  serializeAnalyzerOutput,
+  type EvaluationCase,
+  type ExpectedClause,
+  type EvaluationReport,
+  type EvaluationFailure,
+  type Metric,
+  type AnalyzerDiff,
+} from "./evaluation.js";
 export {
   ANALYZER_VERSION,
+  MAX_ANALYZER_MESSAGES,
+  MAX_ANALYZER_STEPS,
+  MAX_ANALYZER_MESSAGE_TEXT_LENGTH,
+  MAX_ANALYZER_STEP_TEXT_LENGTH,
   type AnalyzerInput,
   type AnalyzerOutput,
   type AnalyzerMessage,

@@ -4,5 +4,6 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": false
-  }
+  },
+  "exclude": ["src/test/**/*"]
 }

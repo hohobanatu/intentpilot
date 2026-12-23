@@ -1,0 +1,39 @@
+# IntentPilot audit
+
+## Scope and baseline
+
+Audited the TypeScript ESM library, CLI, frozen `ip@1` core, `ip@1-analysis` analyzer, tests, package metadata, schemas, and documentation. Baseline before this upgrade was 61/70 tests passing, with nine analyzer failures.
+
+## Findings and resolutions
+
+| Severity | Finding | Resolution |
+| --- | --- | --- |
+| High | Analyzer missed protected targets, coordinated prohibitions, output/report roles, ambiguous approvals, and path variants | Reworked span-preserving extraction, canonical EN/RO aliases, per-target clauses, and contradiction linking; all paired cases now pass |
+| High | Core conflict detection was quadratic in the number of active IDs | Build a `Map` index keyed by action and target; conflict lookup is now constant-time on average |
+| High | `intentpilot/core` and `intentpilot/analyzer` exports pointed to nonexistent files | Added real entry modules and verified both imports |
+| High | CLI buffered files without a bound and analyzer inputs had no collection/text limits | Added bounded streaming reads, configurable byte limit, and analyzer collection/text limits |
+| Medium | Analyzer caught every exception as `INVALID_INPUT`, hiding internal failures | Added `AnalyzerInputError` and distinct invalid-input/internal-error handling |
+| Medium | Diagnostics could disclose secret-like target text | Added deterministic redaction for secret assignments and JWTs; diagnostics use redacted labels |
+| Medium | No independent metric or snapshot-diff API existed | Added typed evaluation metrics and deterministic analyzer diffs |
+| Medium | No repeatable performance or replay checks existed | Added conflict-heavy replay, immutability checks, metamorphic variants, and a benchmark command |
+| Low | Tests required a manual build and package scripts were incomplete | Added clean builds, schema copying, `pretest`, verification, audit, pack, and benchmark scripts |
+| Low | Upgrade and security processes were undocumented | Added CI, Dependabot, PR template, changelog, security policy, and contribution guide |
+
+## Security posture
+
+- Zero runtime dependencies; `npm audit --omit=dev` reports zero vulnerabilities.
+- Core and analyzer perform no filesystem, network, clock, randomness, or global-state operations.
+- CLI reads only the explicitly named input file and never executes input content.
+- Non-user messages are marked as untrusted and cannot become `must` or `forbid` directives.
+- Input size and analyzer text/collection limits reduce resource-exhaustion risk.
+
+## Performance smoke result
+
+`npm run benchmark` on the audit sandbox processed 100,000 core note events and 100 bilingual messages with 400 extracted clauses. Timings and RSS are environment-specific and are reported by the command rather than treated as a hard performance contract.
+
+## Remaining technical debt
+
+- The analyzer remains deterministic rule-based NLP, not a general semantic parser. Complex coreference, temporal logic, and adversarial prompt injection still require conservative abstention.
+- Self-authored fixtures are regression tests, not external validation. An independently labeled bilingual evaluation set is still needed.
+- JSON parsing and analysis are synchronous CPU work. The standalone CLI is appropriate for batch use; a server embedding should use a worker or queue for untrusted workloads.
+- No third-party mutation-testing framework was added because the project intentionally has zero new dependencies. Regression tests cover the critical mutation targets directly.
